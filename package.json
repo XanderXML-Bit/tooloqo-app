@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
+    "test:rotate-downloads": "node --test --test-concurrency=1 --test-force-exit scripts/verify-rotate-downloads.mjs",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest --coverage",
     "cap:init": "npx cap init",
@@ -52,6 +53,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@pdf-lib/upng": "1.0.1",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.0",

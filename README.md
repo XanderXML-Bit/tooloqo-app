@@ -59,6 +59,14 @@ npm run build
 
 Vitest covers file processing, tool components, and application routes. CI checks production metadata and runs Chromium checks for media tools, downloads, and keyboard navigation.
 
+### Check Rotate & Flip pixels
+
+With Playwright's pinned Chromium installed, run `npm run test:rotate-downloads`.
+The check decodes the saved PNG for each enabled transform and compares every pixel with the fixture.
+
+To use an existing headless Chromium, set `ZERO_MAC_CDP_URL` to its DevTools endpoint.
+If the browser cannot save files, set `ROTATE_DOWNLOAD_READ_URL=1` to read the exact Blob URL reported by the download event.
+
 ## Architecture
 
 React Router loads tools on demand. Components handle input and results, and services process files in the browser.
