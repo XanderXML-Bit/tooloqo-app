@@ -102,7 +102,7 @@ export function PdfCompress() {
           category="pdf"
           icon={Minimize2}
           title="Compress PDF"
-          description="Reduce file size by optimizing"
+          description="Repack PDFs and compare file sizes"
         />
 
         {/* File Selection */}
@@ -146,8 +146,8 @@ export function PdfCompress() {
             <Card className="animate-card-reveal opacity-0" style={{ animationDelay: '150ms' }}>
               <CardContent className="p-4">
                 <p className="text-sm text-text-tertiary">
-                  PDF compression removes metadata and optimizes the file structure.
-                  Results may vary based on the PDF content.
+                  Compression clears the title, author, subject, keywords, creator, and producer in the PDF info dictionary.
+                  Embedded metadata (XMP), dates, and custom properties can remain. The download may be larger than the original.
                 </p>
               </CardContent>
             </Card>
@@ -180,10 +180,10 @@ export function PdfCompress() {
         {processedFiles.length > 0 && (
           <>
             {/* Success Header */}
-            {savedPercentage > 0 ? (
+            {totalSaved > 0 ? (
               <SuccessCard icon={TrendingDown}>
                 <SuccessMetric
-                  value={`${savedPercentage}%`}
+                  value={savedPercentage === 0 ? '<1%' : `${savedPercentage}%`}
                   label={`Saved ${formatFileSize(totalSaved)}`}
                   sublabel={`${formatFileSize(totalOriginalSize)} → ${formatFileSize(totalCompressedSize)}`}
                 />
@@ -191,8 +191,8 @@ export function PdfCompress() {
             ) : (
               <SuccessCard icon={Check}>
                 <SuccessMessage
-                  message="PDF is already optimized"
-                  subtitle="No further compression possible"
+                  message={totalSaved === 0 ? 'Total size stayed the same' : `Total size increased by ${formatFileSize(-totalSaved)}`}
+                  subtitle={`${formatFileSize(totalOriginalSize)} → ${formatFileSize(totalCompressedSize)}`}
                 />
               </SuccessCard>
             )}
