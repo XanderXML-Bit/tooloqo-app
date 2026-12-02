@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { PdfMerge } from '@/components/tools/pdf/PdfMerge';
 import { pdfService } from '@/services/pdfService';
@@ -21,6 +21,52 @@ function openMerge() {
 }
 
 afterEach(() => vi.restoreAllMocks());
+
+it('keeps descriptions with the file and focuses its enabled move action', async () => {
+  const amber = pdf('a/packet.pdf');
+  const birch = pdf('b/packet.pdf');
+  const read = vi.spyOn(pdfService, 'firstPageExcerpt').mockImplementation(async (file) =>
+    file === amber ? 'AMBER' : 'BIRCH'
+  );
+  openMerge();
+  select(amber, pdf('c/notes.pdf'));
+  expect(read).not.toHaveBeenCalled();
+  select(birch);
+
+  const action = (name: string, cue: string) => screen.getByRole('button', { name, description: `First page: ${cue}` });
+  fireEvent.click(await screen.findByRole('button', { name: 'Move packet.pdf up', description: 'First page: BIRCH' }));
+  expect(action('Move packet.pdf up', 'BIRCH')).toHaveFocus();
+  fireEvent.click(action('Move packet.pdf up', 'BIRCH'));
+  expect(action('Move packet.pdf down', 'BIRCH')).toHaveFocus();
+  fireEvent.click(action('Remove packet.pdf', 'AMBER'));
+  expect(button('Move notes.pdf up')).toHaveFocus();
+  expect(action('Remove packet.pdf', 'BIRCH')).toBeInTheDocument();
+});
+
+it('ignores a removed file read that resolves after its same-name replacement', async () => {
+  const amber = pdf('a/packet.pdf');
+  const birch = pdf('b/packet.pdf');
+  const replacement = pdf('c/notes.pdf', 'packet.pdf');
+  let completeRemovedRead!: (text: string) => void;
+  const oldRead = new Promise<string>((resolve) => { completeRemovedRead = resolve; });
+  const read = vi.spyOn(pdfService, 'firstPageExcerpt').mockImplementation(async (file) =>
+    file === amber ? oldRead : file === birch ? 'BIRCH' : 'CEDAR'
+  );
+  openMerge();
+  select(amber, birch);
+  expect(read).toHaveBeenCalledTimes(1);
+  const signal = read.mock.calls[0][1];
+  fireEvent.click(screen.getAllByRole('button', { name: 'Remove packet.pdf' })[0]);
+  expect(screen.getByLabelText(pickerLabel)).toHaveFocus();
+  expect(signal.aborted).toBe(true);
+  select(replacement);
+  const cedar = await screen.findByRole('button', { name: 'Remove packet.pdf', description: 'First page: CEDAR' });
+  cedar.focus();
+  await act(async () => completeRemovedRead('REMOVED'));
+  expect(cedar).toHaveFocus();
+  expect(screen.queryByText('REMOVED')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: 'Remove packet.pdf' })).toHaveLength(2);
+});
 
 async function downloadPages() {
   const download = await screen.findByRole('button', { name: /^Download/ });
