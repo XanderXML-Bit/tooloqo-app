@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { Video, Check, RotateCcw, ArrowRight, Download } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { FileDropzone } from '@/components/common/FileDropzone';
@@ -30,8 +30,16 @@ export function VideoCompress() {
   const [error, setError] = useState<string | null>(null);
 
   const [selectedPreset, setSelectedPreset] = useState<VideoCompressPreset>('web');
+  const panelActive = useRef(false);
 
   const { isLoadingFFmpeg, engineError, retryEngine } = useMediaEngine(file);
+
+  useLayoutEffect(() => {
+    panelActive.current = true;
+    return () => {
+      panelActive.current = false;
+    };
+  }, []);
 
   const handleFilesSelected = useCallback((selectedFiles: TooloqoFile[]) => {
     if (selectedFiles.length > 0) {
@@ -55,8 +63,10 @@ export function VideoCompress() {
       const result = await mediaService.compressVideo(
         file.blob,
         { preset: selectedPreset },
-        (p) => setProgress(p)
+        (p) => { if (panelActive.current) setProgress(p); }
       );
+
+      if (!panelActive.current) return;
 
       const stem = file.originalName.replace(/^(.+)\.[^.]+$/, '$1');
 
@@ -70,15 +80,15 @@ export function VideoCompress() {
       });
 
       showToast('Video compressed successfully', 'success');
-    feedback.success();
-
+      feedback.success();
     } catch (err) {
+      if (!panelActive.current) return;
       feedback.error();
       const message = err instanceof Error ? err.message : 'Compression failed';
       setError(message);
       showToast(message, 'error');
     } finally {
-      setIsProcessing(false);
+      if (panelActive.current) setIsProcessing(false);
     }
   };
 

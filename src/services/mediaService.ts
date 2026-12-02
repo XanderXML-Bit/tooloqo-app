@@ -218,7 +218,10 @@ async function compressVideo(
 
     const args = ['-i', inputName, ...VIDEO_COMPRESS_PRESETS[options.preset], '-y', outputName];
 
-    await runFFmpegCommand(ff, args);
+    const exitCode = await runFFmpegCommand(ff, args);
+    if (exitCode !== 0) {
+      throw new Error(`FFmpeg exit code ${exitCode}. Try another preset or file.`);
+    }
 
     const data = await ff.readFile(outputName);
     // Copy to new ArrayBuffer to fix TypeScript SharedArrayBuffer compatibility
