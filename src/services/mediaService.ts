@@ -27,7 +27,11 @@ const FFMPEG_BASE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/
 // Video compression preset configurations (CRF: lower = better quality, higher file size)
 const VIDEO_COMPRESS_PRESETS: Record<VideoCompressPreset, string[]> = {
   web: ['-c:v', 'libx264', '-crf', '28', '-preset', 'fast', '-c:a', 'aac', '-b:a', '128k'],
-  mobile: ['-c:v', 'libx264', '-crf', '32', '-preset', 'fast', '-vf', 'scale=720:-2', '-c:a', 'aac', '-b:a', '96k'],
+  mobile: [
+    '-c:v', 'libx264', '-crf', '32', '-preset', 'fast',
+    '-vf', "scale=w='min(720,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+    '-c:a', 'aac', '-b:a', '96k',
+  ],
   archive: ['-c:v', 'libx264', '-crf', '23', '-preset', 'slow', '-c:a', 'aac', '-b:a', '192k'],
 };
 

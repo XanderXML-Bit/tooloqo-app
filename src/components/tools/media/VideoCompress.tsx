@@ -18,7 +18,7 @@ import type { TooloqoFile, VideoCompressPreset } from '@/types';
 
 const PRESET_OPTIONS: { id: VideoCompressPreset; label: string; description: string }[] = [
   { id: 'web', label: 'Web', description: 'Good for streaming' },
-  { id: 'mobile', label: 'Mobile', description: 'Smaller, 720p max' },
+  { id: 'mobile', label: 'Mobile', description: '720 px max per side' },
   { id: 'archive', label: 'Archive', description: 'Best quality' },
 ];
 
@@ -58,11 +58,11 @@ export function VideoCompress() {
         (p) => setProgress(p)
       );
 
-      const newName = file.originalName.replace(/\.[^.]+$/, '_compressed.mp4');
+      const stem = file.originalName.replace(/^(.+)\.[^.]+$/, '$1');
 
       setProcessedFile({
         id: generateId(),
-        originalName: newName,
+        originalName: `${stem}_compressed.mp4`,
         mimeType: result.blob.type,
         size: result.blob.size,
         blob: result.blob,
@@ -102,9 +102,9 @@ export function VideoCompress() {
     setProgress(0);
   };
 
-  const savedBytes = file && processedFile ? file.size - processedFile.size : 0;
-  const savedPercentage = file && processedFile && file.size > 0
-    ? Math.round((savedBytes / file.size) * 100)
+  const sizeChange = file && processedFile ? processedFile.size - file.size : 0;
+  const changePercent = file && file.size > 0
+    ? (Math.abs(sizeChange) / file.size) * 100
     : 0;
 
   return (
@@ -224,8 +224,8 @@ export function VideoCompress() {
           <>
             <SuccessCard icon={Video}>
               <SuccessMetric
-                value={savedPercentage > 0 ? `${savedPercentage}%` : '0%'}
-                label="Size reduced"
+                value={changePercent > 0 && changePercent < 1 ? '<1%' : `${Math.round(changePercent)}%`}
+                label={sizeChange < 0 ? 'Size reduced' : sizeChange > 0 ? 'Size increased' : 'No size change'}
                 sublabel={`${formatFileSize(file!.size)} → ${formatFileSize(processedFile.size)}`}
               />
             </SuccessCard>
