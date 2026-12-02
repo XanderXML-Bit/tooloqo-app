@@ -18,6 +18,7 @@ import type { TooloqoFile } from '@/types';
 export function PdfMerge() {
   const [files, setFiles] = useState<TooloqoFile[]>([]);
   const [processedFile, setProcessedFile] = useState<TooloqoFile | null>(null);
+  const [pickerKey, setPickerKey] = useState(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,6 +78,7 @@ export function PdfMerge() {
   };
 
   const handleReset = () => {
+    setPickerKey((key) => key + 1);
     setFiles([]);
     setProcessedFile(null);
     setError(null);
@@ -94,8 +96,10 @@ export function PdfMerge() {
         />
 
         {/* File Selection */}
-        {files.length === 0 && (
+        {!isProcessing && !processedFile && (
           <FileDropzone
+            key={pickerKey}
+            listedFiles={files}
             onFilesSelected={handleFilesSelected}
             acceptedMimeTypes={['application/pdf']}
             maxFiles={20}
@@ -117,7 +121,7 @@ export function PdfMerge() {
                   </Button>
                 </div>
                 <p className="text-xs text-text-tertiary mb-3">
-                  Reorder PDFs below. They will be merged in this order.
+                  Add more PDFs or change the merge order.
                 </p>
                 <div className="space-y-2">
                   {files.map((file, index) => (
@@ -159,9 +163,10 @@ export function PdfMerge() {
                         variant="ghost"
                         size="icon"
                         className="h-8 w-8 text-text-tertiary hover:text-error"
-                        onClick={() =>
-                          setFiles((prev) => prev.filter((f) => f.id !== file.id))
-                        }
+                        onClick={() => {
+                          if (files.length === 1) handleReset();
+                          else setFiles((prev) => prev.filter((f) => f.id !== file.id));
+                        }}
                         aria-label={`Remove ${file.originalName}`}
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
