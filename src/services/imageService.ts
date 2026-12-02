@@ -207,7 +207,11 @@ export const imageService = {
       useWebWorker: true,
       // The worker is created from a blob: URL, so the script URL must be absolute.
       libURL: new URL(compressionLibUrl, window.location.href).href,
-      preserveExif: true,
+      // Keep this off. When on, the library copies the source's whole EXIF block (GPS
+      // position, camera make and model, dates) into the output. The output is drawn on a
+      // canvas, so the camera's rotation is already applied to the pixels and no EXIF is
+      // needed to show it the right way up.
+      preserveExif: false,
     };
 
     try {
