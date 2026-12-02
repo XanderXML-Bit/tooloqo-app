@@ -106,16 +106,20 @@ export const textService = {
    * Compare two texts and return differences
    */
   compareTexts: (text1: string, text2: string): DiffResult[] => {
-    // Guard against extremely large inputs that would exhaust memory
     const MAX_LINES = 10000;
+    const MAX_LCS_CELLS = 1_000_000;
 
     // Simple line-by-line diff
     const lines1 = text1.split('\n');
     const lines2 = text2.split('\n');
 
-    if (lines1.length > MAX_LINES || lines2.length > MAX_LINES) {
-      // Fall back to simple line-by-line comparison without LCS
-      return simpleDiff(lines1.slice(0, MAX_LINES), lines2.slice(0, MAX_LINES));
+    // Limit the alignment table, not the number of lines in the result.
+    if (
+      lines1.length > MAX_LINES ||
+      lines2.length > MAX_LINES ||
+      (lines1.length + 1) * (lines2.length + 1) > MAX_LCS_CELLS
+    ) {
+      return simpleDiff(lines1, lines2);
     }
 
     const results: DiffResult[] = [];

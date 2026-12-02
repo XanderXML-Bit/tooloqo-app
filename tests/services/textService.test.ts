@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { textService } from '../../src/services/textService';
+import { textService, type DiffResult } from '../../src/services/textService';
 
 describe('textService', () => {
   describe('wordCount', () => {
@@ -199,6 +199,13 @@ describe('textService', () => {
 
 // Exact diff output and reconstruction catch dropped, reordered, or duplicated lines.
 describe('text utility boundaries', () => {
+  function expectReconstruction(diff: DiffResult[], before: string, after: string) {
+    const original = diff.filter(line => line.type !== 'add').map(line => line.value);
+    const modified = diff.filter(line => line.type !== 'remove').map(line => line.value);
+    expect(original).toEqual(before.split('\n'));
+    expect(modified).toEqual(after.split('\n'));
+  }
+
   it.each([
     ['a\nc', 'a\nb\nc', [{ type: 'equal', value: 'a' }, { type: 'add', value: 'b' }, { type: 'equal', value: 'c' }]],
     ['a\nb\nc', 'a\nc', [{ type: 'equal', value: 'a' }, { type: 'remove', value: 'b' }, { type: 'equal', value: 'c' }]],
@@ -211,8 +218,46 @@ describe('text utility boundaries', () => {
     const before = 'a\nb\na\n';
     const after = 'b\na\nb\n';
     const diff = textService.compareTexts(before, after);
-    expect(diff.filter(line => line.type !== 'add').map(line => line.value).join('\n')).toBe(before);
-    expect(diff.filter(line => line.type !== 'remove').map(line => line.value).join('\n')).toBe(after);
+    expectReconstruction(diff, before, after);
+  });
+
+  it('keeps the only change when it occurs on line 10001', () => {
+    const prefix = 'same\n'.repeat(10000);
+    const before = prefix + 'old';
+    const after = prefix + 'new';
+    const diff = textService.compareTexts(before, after);
+    expect(diff.filter(line => line.type !== 'equal')).toEqual([
+      { type: 'remove', value: 'old' },
+      { type: 'add', value: 'new' },
+    ]);
+    expectReconstruction(diff, before, after);
+  });
+
+  it.each([9999, 10000, 10001])('retains all %i original lines across the cutoff', count => {
+    const before = 'repeat\n'.repeat(count - 1) + 'end';
+    const diff = textService.compareTexts(before, 'end');
+    expectReconstruction(diff, before, 'end');
+    // Below and at the line limit, the exact diff matches the displaced final line.
+    expect(diff.filter(line => line.type === 'equal')).toEqual(
+      count <= 10000 ? [{ type: 'equal', value: 'end' }] : []
+    );
+  });
+
+  it('compares by position when the alignment table exceeds the cell budget', () => {
+    const common = 'repeat\n'.repeat(999);
+    const before = 'first\n' + common.slice(0, -1);
+    const after = common + 'last';
+    const diff = textService.compareTexts(before, after);
+    expect(diff.filter(line => line.type === 'equal')).toHaveLength(998);
+    expectReconstruction(diff, before, after);
+  });
+
+  it('reconstructs unequal repeated tails including terminal empty lines', () => {
+    const prefix = 'a\nb\n'.repeat(6000);
+    const before = prefix + 'b\na\nb\n\n';
+    const after = prefix + 'a\nb\na\nb\nb\n\n\n';
+    const diff = textService.compareTexts(before, after);
+    expectReconstruction(diff, before, after);
   });
 
   it.each([true, false])('uses the bounded fallback when the first input is large: %s', largeFirst => {
@@ -223,7 +268,7 @@ describe('text utility boundaries', () => {
       { type: 'remove', value: largeFirst ? 'same' : 'changed' },
       { type: 'add', value: largeFirst ? 'changed' : 'same' },
     ]);
-    expect(diff).toHaveLength(10001);
+    expect(diff).toHaveLength(10002);
     expect(diff.slice(2).every(line => line.type === (largeFirst ? 'remove' : 'add') && line.value === 'same')).toBe(true);
   });
 
