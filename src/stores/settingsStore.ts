@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { AppSettings, Theme } from '@/types';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
 
@@ -28,6 +28,23 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'tooloqo-settings',
+      storage: createJSONStorage(() => ({
+        getItem: (key) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null; // Use the default theme when storage is unreadable.
+          }
+        },
+        setItem: (key, value) => {
+          try {
+            localStorage.setItem(key, value);
+          } catch {
+            // Zustand still holds the selected theme for this session.
+          }
+        },
+        removeItem: (key) => localStorage.removeItem(key),
+      })),
       // Only the theme is a setting the user can change, so it is the only value saved.
       // Version 1 drops the fields older builds saved (autoCleanup, maxRecentFiles and others).
       version: 1,

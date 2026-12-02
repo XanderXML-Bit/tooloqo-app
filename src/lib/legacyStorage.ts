@@ -4,9 +4,10 @@
  */
 export const LEGACY_STORAGE_KEYS = ['tooloqo-files'] as const;
 
-export function cleanupLegacyStorage(storage: Storage | undefined = globalThis.localStorage): void {
+export function cleanupLegacyStorage(storage?: Storage): void {
   try {
-    for (const key of LEGACY_STORAGE_KEYS) storage?.removeItem(key);
+    const target = storage ?? globalThis.localStorage;
+    for (const key of LEGACY_STORAGE_KEYS) target?.removeItem(key);
   } catch {
     // Storage can be unavailable, for example in some private modes.
   }
