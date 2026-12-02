@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { Music, Check, RotateCcw, ArrowRight, Download } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { FileDropzone } from '@/components/common/FileDropzone';
@@ -43,6 +43,13 @@ export function AudioConvert() {
   const [selectedBitrate, setSelectedBitrate] = useState(192);
 
   const { isLoadingFFmpeg, engineError, retryEngine } = useMediaEngine(file);
+  const panelActive = useRef(false);
+
+  // The app-wide toast container can outlive this route.
+  useLayoutEffect(() => {
+    panelActive.current = true;
+    return () => { panelActive.current = false; };
+  }, []);
 
   const handleFilesSelected = useCallback((selectedFiles: TooloqoFile[]) => {
     if (selectedFiles.length > 0) {
@@ -66,8 +73,10 @@ export function AudioConvert() {
       const result = await mediaService.convertAudio(
         file.blob,
         { format: selectedFormat, bitrate: selectedBitrate },
-        (p) => setProgress(p)
+        (p) => { if (panelActive.current) setProgress(p); }
       );
+
+      if (!panelActive.current) return;
 
       const newName = file.originalName.replace(/\.[^.]+$/, `.${selectedFormat}`);
 
@@ -84,12 +93,13 @@ export function AudioConvert() {
     feedback.success();
 
     } catch (err) {
+      if (!panelActive.current) return;
       feedback.error();
       const message = err instanceof Error ? err.message : 'Conversion failed';
       setError(message);
       showToast(message, 'error');
     } finally {
-      setIsProcessing(false);
+      if (panelActive.current) setIsProcessing(false);
     }
   };
 
