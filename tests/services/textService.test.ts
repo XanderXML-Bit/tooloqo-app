@@ -90,6 +90,18 @@ describe('textService', () => {
       expect(textService.convertCase('hello world', 'title')).toBe('Hello World');
     });
 
+    it('uses final sigma at the end of a Greek word in title case', () => {
+      expect(textService.convertCase('ΟΣ ΚΟΣΜΟΣ', 'title')).toBe('Ος Κοσμος');
+    });
+
+    it('keeps non-final sigma inside a Greek word in title case', () => {
+      expect(textService.convertCase('ΟΣΑ', 'title')).toBe('Οσα');
+    });
+
+    it('preserves title case when an initial expands during casing', () => {
+      expect(textService.convertCase('İSTANBUL ßETA', 'title')).toBe('İstanbul SSeta');
+    });
+
     it('converts to sentence case', () => {
       const result = textService.convertCase('hello world. goodbye world', 'sentence');
       expect(result).toContain('Hello');
