@@ -88,6 +88,41 @@ function uint8ArrayToBlob(data: Uint8Array, type = 'application/pdf'): Blob {
 }
 
 export const pdfService = {
+  firstPageExcerpt: async (blob: Blob, signal: AbortSignal): Promise<string | null> => {
+    try {
+      validatePdfFile(blob);
+      const data = await blobToArrayBuffer(blob);
+      if (signal.aborted) return null;
+
+      const task = pdfjsLib.getDocument({
+        data,
+        verbosity: pdfjsLib.VerbosityLevel.ERRORS,
+        isEvalSupported: false,
+        stopAtErrors: true,
+      });
+      let destroyed: Promise<void> | undefined;
+      const destroy = () => (destroyed ??= task.destroy().catch(() => {}));
+      const cancel = () => { void destroy(); };
+      signal.addEventListener('abort', cancel, { once: true });
+      try {
+        const page = await (await task.promise).getPage(1);
+        const { items } = await page.getTextContent();
+        const text = items.flatMap((item) => 'str' in item ? [item.str] : [])
+          .join(' ')
+          .replace(/[\u00ad\u200b\p{Bidi_Control}]/gu, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return Array.from(text).slice(0, 96).join('').trimEnd() || null;
+      } finally {
+        signal.removeEventListener('abort', cancel);
+        await destroy();
+      }
+    } catch {
+      // Missing or unreadable text is a cue failure, not a merge error.
+      return null;
+    }
+  },
+
   /**
    * Get the number of pages in a PDF
    */
