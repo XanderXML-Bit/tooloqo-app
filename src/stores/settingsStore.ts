@@ -42,6 +42,16 @@ export const useSettingsStore = create<SettingsState>()(
   )
 );
 
+export function listenForSystemTheme() {
+  const query = window.matchMedia('(prefers-color-scheme: dark)');
+  const syncSystemTheme = () => {
+    if (useSettingsStore.getState().theme === 'system') applyTheme('system');
+  };
+  query.addEventListener('change', syncSystemTheme);
+  syncSystemTheme();
+  return () => query.removeEventListener('change', syncSystemTheme);
+}
+
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
   const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
