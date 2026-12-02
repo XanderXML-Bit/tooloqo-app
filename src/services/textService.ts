@@ -74,8 +74,12 @@ export const textService = {
 
       case 'title':
         return text.replace(
-          /([\p{L}\p{N}_])(\S*)/gu,
-          (_, initial: string, rest: string) => initial.toUpperCase() + rest.toLowerCase()
+          /([\p{L}\p{N}_])\S*/gu,
+          (word, initial: string) => {
+            // Lowercase the whole word so final sigma can see the initial.
+            const lowerWord = word.toLowerCase();
+            return initial.toUpperCase() + lowerWord.slice(initial.toLowerCase().length);
+          }
         );
 
       case 'sentence':

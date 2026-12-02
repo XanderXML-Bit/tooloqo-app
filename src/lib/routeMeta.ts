@@ -52,7 +52,7 @@ const ROUTE_META: Record<string, RouteMeta> = {
   },
   '/pdf/compress': {
     title: 'Compress a PDF' + SUFFIX,
-    description: 'Make a PDF smaller by removing metadata and optimizing its structure, on your device.',
+    description: 'Repack PDFs on your device. The download may be larger, and embedded metadata can remain.',
   },
   '/pdf/image-to-pdf': {
     title: 'Convert images to a PDF' + SUFFIX,

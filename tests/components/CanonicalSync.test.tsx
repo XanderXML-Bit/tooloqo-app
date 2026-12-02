@@ -70,6 +70,19 @@ describe('CanonicalSync route titles (audit item 7)', () => {
     expect(document.head.querySelector('meta[property="og:title"]')?.getAttribute('content')).toBe(meta.title);
   });
 
+  it('renders the PDF Compress repacking limits in the description tags', () => {
+    render(
+      <MemoryRouter initialEntries={['/pdf/compress']}>
+        <CanonicalSync />
+      </MemoryRouter>
+    );
+    for (const sel of ['meta[name="description"]', 'meta[property="og:description"]', 'meta[name="twitter:description"]']) {
+      expect(document.head.querySelector(sel)?.getAttribute('content')).toBe(
+        'Repack PDFs on your device. The download may be larger, and embedded metadata can remain.'
+      );
+    }
+  });
+
   it('gives every public route its own title and description', () => {
     const paths = [...SITEMAP_PATHS, '/settings'];
     const titles = new Set(paths.map((p) => routeMetaFor(p).title));
