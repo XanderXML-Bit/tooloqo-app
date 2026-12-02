@@ -1,4 +1,4 @@
-import { useCallback, useState, type DragEvent, type ChangeEvent } from 'react';
+import { useCallback, useState, type DragEvent, type ChangeEvent, type Ref } from 'react';
 import { File, X, AlertCircle, CloudUpload } from 'lucide-react';
 import { cn, formatFileSize, generateId } from '@/lib/utils';
 import { MAX_FILE_SIZE } from '@/lib/constants';
@@ -10,6 +10,7 @@ interface FileDropzoneProps {
   onFilesSelected: (files: TooloqoFile[]) => void;
   /** When supplied, the caller owns and displays the ordered list. */
   listedFiles?: TooloqoFile[];
+  pickerRef?: Ref<HTMLInputElement>;
   acceptedMimeTypes?: string[];
   maxFiles?: number;
   maxFileSize?: number;
@@ -102,6 +103,7 @@ function CornerAccent({
 export function FileDropzone({
   onFilesSelected,
   listedFiles,
+  pickerRef,
   acceptedMimeTypes = ['*/*'],
   maxFiles = 20,
   maxFileSize = MAX_FILE_SIZE,
@@ -248,6 +250,7 @@ export function FileDropzone({
         className={cn(
           'relative rounded-2xl p-8 text-center cursor-pointer',
           'border-2 border-dashed',
+          listedFiles && 'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 focus-within:ring-offset-background',
           'bg-surface-elevated/50',
           'transition-all duration-300',
           '[transition-timing-function:cubic-bezier(0.16,1,0.3,1)]',
@@ -271,6 +274,7 @@ export function FileDropzone({
         )}
 
         <input
+          ref={pickerRef}
           type="file"
           accept={acceptString}
           multiple={maxFiles > 1}
