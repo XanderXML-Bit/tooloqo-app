@@ -18,9 +18,10 @@ export function Privacy() {
         </p>
         <h3 className="text-base font-semibold text-text-primary">What stays on your device</h3>
         <p>
-          If you choose a theme in Settings, Tooloqo saves that choice in your
-          browser's local storage. It saves nothing else. It keeps no list of your
-          files, and a file you open is gone when you close or reload the tab.
+          Tooloqo saves your theme choice in local storage when your browser allows it.
+          If saving fails, your new choice applies until you reload or close the tab.
+          Tooloqo saves nothing else. It keeps no list of your files, and a file
+          you open is gone when you close or reload the tab.
         </p>
         <p>
           Your browser also keeps a copy of the app's own code, so Tooloqo can open
