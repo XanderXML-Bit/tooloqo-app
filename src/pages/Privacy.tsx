@@ -46,7 +46,7 @@ export function Privacy() {
         <h3 className="text-base font-semibold text-text-primary">Contact</h3>
         <p>
           Zendren LLC operates Tooloqo. Email{' '}
-          <a href="mailto:hello@zendren.net" className="underline underline-offset-2 text-text-primary">
+          <a href="mailto:hello@zendren.net" className="inline-flex items-center underline underline-offset-2 text-text-primary">
             hello@zendren.net
           </a>
           {' '}with questions.
