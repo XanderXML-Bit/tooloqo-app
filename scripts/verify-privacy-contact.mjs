@@ -58,7 +58,7 @@ async function verifyContact(width, touch) {
         [1, rect.height / 2, rect.height - 1].map((y) => [rect.left + x, rect.top + y]));
       return {
         rect: rect.toJSON(), points,
-        hits: points.every(([x, y]) => el.contains(document.elementFromPoint(x, y))),
+        hits: points.every(([x, y]) => el.contains(document.elementsFromPoint(x, y)[0])),
         viewport: innerWidth,
         overflow: main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth,
       };
