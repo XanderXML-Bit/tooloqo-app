@@ -80,22 +80,19 @@ export const textService = {
 
       case 'title':
         return text.replace(
-          /\w\S*/g,
-          (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()
+          /([\p{L}\p{N}_])(\S*)/gu,
+          (_, initial: string, rest: string) => initial.toUpperCase() + rest.toLowerCase()
         );
 
       case 'sentence':
         return text
           .toLowerCase()
-          .replace(/(^\s*\w|[.!?]\s*\w)/g, (c) => c.toUpperCase());
+          .replace(/(?:^|[.!?])\s*[\p{L}\p{N}_]/gu, (c) => c.toUpperCase());
 
       case 'toggle':
-        return text
-          .split('')
-          .map((char) =>
-            char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()
-          )
-          .join('');
+        return text.replace(/./gsu, (char) =>
+          char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()
+        );
 
       default:
         return text;
