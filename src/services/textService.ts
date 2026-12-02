@@ -15,6 +15,10 @@ export interface DiffResult {
   value: string;
 }
 
+export const READING_WORDS_PER_MINUTE = 200;
+export const SPEAKING_WORDS_PER_MINUTE = 130;
+let graphemes: Intl.Segmenter;
+
 export const textService = {
   /**
    * Count words, characters, sentences, etc.
@@ -22,20 +26,13 @@ export const textService = {
   wordCount: (text: string): WordCountResult => {
     const trimmedText = text.trim();
 
-    if (trimmedText.length === 0) {
-      return {
-        characters: 0,
-        charactersNoSpaces: 0,
-        words: 0,
-        sentences: 0,
-        paragraphs: 0,
-        readingTimeMinutes: 0,
-        speakingTimeMinutes: 0,
-      };
+    graphemes ??= new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    let characters = 0;
+    let charactersNoSpaces = 0;
+    for (const { segment } of graphemes.segment(text)) {
+      characters++;
+      if (/\S/.test(segment)) charactersNoSpaces++;
     }
-
-    const characters = text.length;
-    const charactersNoSpaces = text.replace(/\s/g, '').length;
 
     // Count words (split by whitespace)
     const words = trimmedText.split(/\s+/).filter((word) => word.length > 0).length;
@@ -48,13 +45,10 @@ export const textService = {
     // Count paragraphs (split by double newlines or more)
     const paragraphs = trimmedText
       .split(/\n\s*\n/)
-      .filter((p) => p.trim().length > 0).length || 1;
+      .filter((p) => p.trim().length > 0).length;
 
-    // Average reading speed: 200 words per minute
-    const readingTimeMinutes = Math.ceil(words / 200);
-
-    // Average speaking speed: 130 words per minute
-    const speakingTimeMinutes = Math.ceil(words / 130);
+    const readingTimeMinutes = Math.ceil(words / READING_WORDS_PER_MINUTE);
+    const speakingTimeMinutes = Math.ceil(words / SPEAKING_WORDS_PER_MINUTE);
 
     return {
       characters,

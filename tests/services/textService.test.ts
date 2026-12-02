@@ -11,9 +11,17 @@ describe('textService', () => {
       expect(result.paragraphs).toBe(0);
     });
 
-    it('returns zeros for whitespace-only string', () => {
-      const result = textService.wordCount('   \n\n  ');
-      expect(result.words).toBe(0);
+    it('counts whitespace even when there are no words', () => {
+      expect(textService.wordCount(' \t\r\n\n')).toEqual({
+        characters: 4, charactersNoSpaces: 0, words: 0, sentences: 0, paragraphs: 0,
+        readingTimeMinutes: 0, speakingTimeMinutes: 0,
+      });
+    });
+
+    it('counts accented letters, joined emoji, and flags as single characters', () => {
+      // Six non-whitespace clusters: accented e, scientist, flag, A, BEL, B.
+      const result = textService.wordCount('e\u0301 👩🏽‍🔬\t🇨🇦\n\nA\u0007B ');
+      expect(result).toMatchObject({ characters: 11, charactersNoSpaces: 6, words: 4, paragraphs: 2 });
     });
 
     it('counts single word', () => {
