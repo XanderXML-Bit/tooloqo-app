@@ -1,0 +1,20 @@
+{
+  "first": {
+    "name": "copper.take.wav",
+    "sourceHex": "524946462c00000057415645666d74201000000001000100401f0000803e00000200100064617461080000000000ff7f00800000",
+    "format": "mp3",
+    "bitrate": "128k",
+    "offeredName": "copper.take.mp3",
+    "mime": "audio/mpeg",
+    "outputHex": "c01300ff4201"
+  },
+  "second": {
+    "name": "indigo.wav",
+    "sourceHex": "524946462c00000057415645666d74201000000001000100401f0000803e00000200100064617461080000000a00f6ff3412cced",
+    "format": "ogg",
+    "bitrate": "256k",
+    "offeredName": "indigo.ogg",
+    "mime": "audio/ogg",
+    "outputHex": "1d1600ff9102"
+  }
+}

@@ -209,8 +209,7 @@ export const pdfService = {
   },
 
   /**
-   * Compress a PDF by reducing image quality
-   * Note: Basic compression - removes metadata and optimizes structure
+   * Repack a PDF using object streams. The result can be larger than the input.
    */
   compress: async (blob: Blob): Promise<Blob> => {
     // Validate file size and type before processing
@@ -221,7 +220,7 @@ export const pdfService = {
         updateMetadata: false,
       });
 
-      // Remove metadata to reduce size
+      // Empty these Info values without removing the Info dictionary or embedded XMP.
       pdfDoc.setTitle('');
       pdfDoc.setAuthor('');
       pdfDoc.setSubject('');

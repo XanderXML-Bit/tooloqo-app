@@ -31,6 +31,17 @@ describe('PdfTools', () => {
     expect(screen.getByText('PDF to Image')).toBeInTheDocument();
   });
 
+  it('describes repacking and possible growth on the Compress tile', () => {
+    render(
+      <MemoryRouter>
+        <PdfTools />
+      </MemoryRouter>
+    );
+    const tile = screen.getByRole('link', { name: /^Compress\b/ });
+    expect(tile.textContent).toContain('Repack PDFs. Size can increase.');
+    expect(tile.getAttribute('href')).toBe('/pdf/compress');
+  });
+
   it('does not advertise unbuilt tools', () => {
     render(
       <MemoryRouter>

@@ -124,9 +124,14 @@ export function ImageResize() {
         const out = await imageService.getDimensions(resizedBlob);
         sizes.add(`${out.width} × ${out.height}`);
 
+        const stem = file.originalName.replace(/\.[^.]+$/, '');
+        const suffix = file.originalName.slice(stem.length);
+        const extension = resizedBlob.type === 'image/png'
+          ? (/^\.png$/i.test(suffix) ? suffix : '.png')
+          : (/^\.jpe?g$/i.test(suffix) ? suffix : '.jpg');
         results.push({
           id: generateId(),
-          originalName: file.originalName.replace(/(\.[^.]+)$/, `_${out.width}x${out.height}$1`),
+          originalName: `${stem}_${out.width}x${out.height}${extension}`,
           mimeType: resizedBlob.type,
           size: resizedBlob.size,
           blob: resizedBlob,

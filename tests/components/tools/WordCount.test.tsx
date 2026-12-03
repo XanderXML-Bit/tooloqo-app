@@ -48,9 +48,20 @@ describe('WordCount', () => {
     expect(screen.getByText('Statistics')).toBeInTheDocument();
   });
 
-  it('shows reading and speaking time labels', () => {
+  it.each([
+    [0, '0 min', '0 min'],
+    [129, '< 1 min', '< 1 min'],
+    [130, '< 1 min', '1 min'],
+    [131, '< 1 min', '2 min'],
+    [199, '< 1 min', '2 min'],
+    [200, '1 min', '2 min'],
+    [201, '2 min', '2 min'],
+  ] as const)('labels reading and speaking times for %i words', (count, reading, speaking) => {
     renderWordCount();
-    expect(screen.getByText('Reading')).toBeInTheDocument();
-    expect(screen.getByText('Speaking')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text for word counting' }), {
+      target: { value: Array(count).fill('a').join(' ') },
+    });
+    expect(screen.getByText('Reading').previousElementSibling?.textContent).toBe(reading);
+    expect(screen.getByText('Speaking').previousElementSibling?.textContent).toBe(speaking);
   });
 });
