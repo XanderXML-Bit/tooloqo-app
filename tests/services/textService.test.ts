@@ -290,7 +290,7 @@ describe('text utility boundaries', () => {
     });
   });
 
-  it('keeps the shared prefix and suffix when the changed middle exceeds the cell budget', () => {
+  it('keeps the shared prefix and suffix around a fully rewritten middle', () => {
     const middle1 = Array.from({ length: 1000 }, (_, i) => `a${i}`);
     const middle2 = Array.from({ length: 1000 }, (_, i) => `b${i}`);
     const head = Array.from({ length: 3000 }, (_, i) => `head ${i}`);
@@ -298,23 +298,20 @@ describe('text utility boundaries', () => {
     const before = [...head, ...middle1, ...tail].join('\n');
     const after = [...head, ...middle2, ...tail].join('\n');
     const diff = textService.compareTexts(before, after);
-    // The middle is 1,001 x 1,001 cells, so it is compared by position.
     expect(diff.slice(0, 3000).every(line => line.type === 'equal')).toBe(true);
     expect(diff.slice(-3000).every(line => line.type === 'equal')).toBe(true);
-    expect(diff.slice(3000, 3002)).toEqual([
-      { type: 'remove', value: 'a0' },
-      { type: 'add', value: 'b0' },
-    ]);
+    expect(diff.slice(3000, 4000).every(line => line.type === 'remove')).toBe(true);
+    expect(diff.slice(4000, 5000).every(line => line.type === 'add')).toBe(true);
     expect(diff).toHaveLength(8000);
     expectReconstruction(diff, before, after);
   });
 
-  it('compares by position when the alignment table exceeds the cell budget', () => {
+  it('aligns a shifted run of repeated lines instead of comparing by position', () => {
     const common = 'repeat\n'.repeat(999);
     const before = 'first\n' + common.slice(0, -1);
     const after = common + 'last';
     const diff = textService.compareTexts(before, after);
-    expect(diff.filter(line => line.type === 'equal')).toHaveLength(998);
+    expect(diff.filter(line => line.type === 'equal')).toHaveLength(999);
     expectReconstruction(diff, before, after);
   });
 
@@ -326,16 +323,98 @@ describe('text utility boundaries', () => {
     expectReconstruction(diff, before, after);
   });
 
-  it.each([true, false])('uses the bounded fallback when the first input is large: %s', largeFirst => {
+  it.each([true, false])('keeps every line when one input is large and the other unrelated: %s', largeFirst => {
     const large = Array(10001).fill('same').join('\n');
     const small = 'changed';
-    const diff = textService.compareTexts(largeFirst ? large : small, largeFirst ? small : large);
-    expect(diff.slice(0, 2)).toEqual([
-      { type: 'remove', value: largeFirst ? 'same' : 'changed' },
-      { type: 'add', value: largeFirst ? 'changed' : 'same' },
-    ]);
+    const before = largeFirst ? large : small;
+    const after = largeFirst ? small : large;
+    const diff = textService.compareTexts(before, after);
     expect(diff).toHaveLength(10002);
-    expect(diff.slice(2).every(line => line.type === (largeFirst ? 'remove' : 'add') && line.value === 'same')).toBe(true);
+    expect(diff.filter(line => line.type === 'equal')).toHaveLength(0);
+    expect(diff.filter(line => line.value === 'changed')).toEqual([
+      { type: largeFirst ? 'add' : 'remove', value: 'changed' },
+    ]);
+    expectReconstruction(diff, before, after);
+  });
+
+  describe('sparse edits in large documents', () => {
+    const numbered = (count: number) => Array.from({ length: count }, (_, i) => `Line ${i + 1}`);
+    const counts = (diff: DiffResult[]) => ({
+      added: diff.filter(line => line.type === 'add').length,
+      removed: diff.filter(line => line.type === 'remove').length,
+      unchanged: diff.filter(line => line.type === 'equal').length,
+    });
+
+    it('keeps 999 lines for a new heading plus a changed last line in 1,000 lines', () => {
+      const lines = numbered(1000);
+      const before = lines.join('\n');
+      const after = ['New heading', ...lines.slice(0, -1), 'Line 1000 changed'].join('\n');
+      const diff = textService.compareTexts(before, after);
+      expect(counts(diff)).toEqual({ added: 2, removed: 1, unchanged: 999 });
+      expect(diff[0]).toEqual({ type: 'add', value: 'New heading' });
+      expect(diff.slice(-2)).toEqual([
+        { type: 'remove', value: 'Line 1000' },
+        { type: 'add', value: 'Line 1000 changed' },
+      ]);
+      expectReconstruction(diff, before, after);
+    });
+
+    it('keeps 1,999 lines for an edit near each end of 2,000 lines', () => {
+      const lines = numbered(2000);
+      const before = lines.join('\n');
+      const edited = [...lines];
+      edited[1990] = 'Line 1991 changed';
+      edited.splice(5, 0, 'Inserted near the top');
+      const after = edited.join('\n');
+      const diff = textService.compareTexts(before, after);
+      expect(counts(diff)).toEqual({ added: 2, removed: 1, unchanged: 1999 });
+      expect(diff[5]).toEqual({ type: 'add', value: 'Inserted near the top' });
+      expectReconstruction(diff, before, after);
+    });
+
+    it('keeps 10,000 lines for a heading and a final edit in 10,001 lines', () => {
+      const lines = numbered(10001);
+      const before = lines.join('\n');
+      const after = ['New heading', ...lines.slice(0, -1), 'Line 10001 changed'].join('\n');
+      const diff = textService.compareTexts(before, after);
+      expect(counts(diff)).toEqual({ added: 2, removed: 1, unchanged: 10000 });
+      expectReconstruction(diff, before, after);
+    });
+
+    it('finds a longest common subsequence for small random edits', () => {
+      let seed = 7;
+      const random = (limit: number) => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return Math.floor(seed / 65536) % limit;
+      };
+      const lcsLength = (x: string[], y: string[]) => {
+        const row = new Array(y.length + 1).fill(0);
+        for (let i = 1; i <= x.length; i++) {
+          let diagonal = 0;
+          for (let j = 1; j <= y.length; j++) {
+            const above = row[j];
+            row[j] = x[i - 1] === y[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1]);
+            diagonal = above;
+          }
+        }
+        return row[y.length];
+      };
+      for (let trial = 0; trial < 300; trial++) {
+        const x = Array.from({ length: random(30) }, () => String.fromCharCode(97 + random(4)));
+        const y = Array.from({ length: random(30) }, () => String.fromCharCode(97 + random(4)));
+        const diff = textService.compareTexts(x.join('\n'), y.join('\n'));
+        expectReconstruction(diff, x.join('\n'), y.join('\n'));
+        expect(counts(diff).unchanged).toBe(lcsLength(x.join('\n').split('\n'), y.join('\n').split('\n')));
+      }
+    });
+
+    it('keeps every line of two unrelated 20,000-line inputs', () => {
+      const before = Array.from({ length: 20000 }, (_, i) => `left ${i}`).join('\n');
+      const after = Array.from({ length: 20000 }, (_, i) => `right ${i}`).join('\n');
+      const diff = textService.compareTexts(before, after);
+      expect(counts(diff)).toEqual({ added: 20000, removed: 20000, unchanged: 0 });
+      expectReconstruction(diff, before, after);
+    });
   });
 
   it.each([130, 131, 200, 201])('rounds reading and speaking estimates at %i words', count => {

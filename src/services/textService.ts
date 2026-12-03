@@ -101,155 +101,217 @@ export const textService = {
    * Compare two texts and return differences
    */
   compareTexts: (text1: string, text2: string): DiffResult[] => {
-    const lines1 = text1.split('\n');
-    const lines2 = text2.split('\n');
-
-    // Match shared leading and trailing lines first. This is linear and keeps
-    // unchanged lines aligned when one edit sits inside a large document.
-    const shortest = Math.min(lines1.length, lines2.length);
-    let prefix = 0;
-    while (prefix < shortest && lines1[prefix] === lines2[prefix]) prefix++;
-    let suffix = 0;
-    while (
-      suffix < shortest - prefix &&
-      lines1[lines1.length - 1 - suffix] === lines2[lines2.length - 1 - suffix]
-    ) {
-      suffix++;
-    }
-
-    const results: DiffResult[] = [];
-    for (let i = 0; i < prefix; i++) results.push({ type: 'equal', value: lines1[i] });
-    // Append in a loop: spreading a large array into push() can overflow the stack.
-    const middle = diffMiddle(
-      lines1.slice(prefix, lines1.length - suffix),
-      lines2.slice(prefix, lines2.length - suffix)
-    );
-    for (const line of middle) results.push(line);
-    for (let i = lines1.length - suffix; i < lines1.length; i++) {
-      results.push({ type: 'equal', value: lines1[i] });
-    }
-    return results;
+    return diffLines(text1.split('\n'), text2.split('\n'));
   },
 };
 
-const MAX_LINES = 10000;
-const MAX_LCS_CELLS = 1_000_000;
+/**
+ * Total diagonal steps the alignment may spend, summed over the whole
+ * comparison. Memory is linear in the line count whatever this value is.
+ */
+const ALIGNMENT_WORK_BUDGET = 40_000_000;
+const MIN_EDIT_COST_LIMIT = 256;
+const MAX_EDIT_COST_LIMIT = 4096;
 
 /**
- * Diff the lines left after trimming the common prefix and suffix. The memory
- * budget applies here: only these lines can reach the LCS table.
+ * Line diff using Myers' linear-space algorithm (the "middle snake" search,
+ * as in GNU diff). Memory stays O(N + M). When a region needs more than the
+ * cost limit in edits, the search splits it at the furthest point reached
+ * instead of finishing the exact search. That keeps time bounded and still
+ * matches every unchanged run it has reached, so sparse edits in a large
+ * file are never compared line by line by position.
  */
-function diffMiddle(lines1: string[], lines2: string[]): DiffResult[] {
-  // Limit the alignment table, not the number of lines in the result.
-  if (
-    lines1.length > MAX_LINES ||
-    lines2.length > MAX_LINES ||
-    (lines1.length + 1) * (lines2.length + 1) > MAX_LCS_CELLS
-  ) {
-    return simpleDiff(lines1, lines2);
-  }
+function diffLines(lines1: string[], lines2: string[]): DiffResult[] {
+  // Intern lines so the search compares integers.
+  const ids = new Map<string, number>();
+  const toIds = (lines: string[]) => {
+    const out = new Int32Array(lines.length);
+    for (let i = 0; i < lines.length; i++) {
+      let id = ids.get(lines[i]);
+      if (id === undefined) {
+        id = ids.size;
+        ids.set(lines[i], id);
+      }
+      out[i] = id;
+    }
+    return out;
+  };
+  const a = toIds(lines1);
+  const b = toIds(lines2);
+  const changedA = new Uint8Array(a.length);
+  const changedB = new Uint8Array(b.length);
+  markChanges(a, b, changedA, changedB);
 
   const results: DiffResult[] = [];
-
-  // Use simple LCS-based diff for lines
-  const lcs = longestCommonSubsequence(lines1, lines2);
   let i = 0;
   let j = 0;
-  let lcsIndex = 0;
-
-  while (i < lines1.length || j < lines2.length) {
-    if (
-      lcsIndex < lcs.length &&
-      i < lines1.length &&
-      lines1[i] === lcs[lcsIndex]
-    ) {
-      if (j < lines2.length && lines2[j] === lcs[lcsIndex]) {
-        // Both match LCS - equal
-        results.push({ type: 'equal', value: lines1[i] });
-        i++;
-        j++;
-        lcsIndex++;
-      } else if (j < lines2.length) {
-        // Line added in text2
-        results.push({ type: 'add', value: lines2[j] });
-        j++;
-      }
-    } else if (i < lines1.length) {
-      // Line removed from text1
-      results.push({ type: 'remove', value: lines1[i] });
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && !changedA[i] && !changedB[j]) {
+      results.push({ type: 'equal', value: lines1[i] });
       i++;
-    } else if (j < lines2.length) {
-      // Line added in text2
-      results.push({ type: 'add', value: lines2[j] });
       j++;
+      continue;
     }
+    while (i < a.length && changedA[i]) results.push({ type: 'remove', value: lines1[i++] });
+    while (j < b.length && changedB[j]) results.push({ type: 'add', value: lines2[j++] });
   }
-
   return results;
 }
 
-function longestCommonSubsequence(arr1: string[], arr2: string[]): string[] {
-  const m = arr1.length;
-  const n = arr2.length;
+function markChanges(a: Int32Array, b: Int32Array, changedA: Uint8Array, changedB: Uint8Array) {
+  const n = a.length;
+  const m = b.length;
+  // Diagonal k = x - y runs from -m to n; the arrays also hold one guard
+  // diagonal on each side.
+  const offset = m + 1;
+  const fd = new Int32Array(n + m + 3);
+  const bd = new Int32Array(n + m + 3);
+  const costLimit = Math.min(
+    MAX_EDIT_COST_LIMIT,
+    Math.max(MIN_EDIT_COST_LIMIT, Math.floor(ALIGNMENT_WORK_BUDGET / Math.max(1, n + m)))
+  );
+  const markAll = (xoff: number, xlim: number, yoff: number, ylim: number) => {
+    for (let x = xoff; x < xlim; x++) changedA[x] = 1;
+    for (let y = yoff; y < ylim; y++) changedB[y] = 1;
+  };
 
-  // Create DP table
-  const dp: number[][] = Array(m + 1)
-    .fill(null)
-    .map(() => Array(n + 1).fill(0));
+  // An explicit stack avoids deep recursion on heavily edited inputs.
+  const stack: number[] = [0, n, 0, m];
+  while (stack.length > 0) {
+    let ylim = stack.pop()!;
+    let yoff = stack.pop()!;
+    let xlim = stack.pop()!;
+    let xoff = stack.pop()!;
 
-  // Fill DP table
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      if (arr1[i - 1] === arr2[j - 1]) {
-        dp[i][j] = dp[i - 1][j - 1] + 1;
-      } else {
-        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
-      }
+    while (xoff < xlim && yoff < ylim && a[xoff] === b[yoff]) {
+      xoff++;
+      yoff++;
     }
-  }
-
-  // Backtrack to find LCS
-  const lcs: string[] = [];
-  let i = m;
-  let j = n;
-
-  while (i > 0 && j > 0) {
-    if (arr1[i - 1] === arr2[j - 1]) {
-      lcs.unshift(arr1[i - 1]);
-      i--;
-      j--;
-    } else if (dp[i - 1][j] > dp[i][j - 1]) {
-      i--;
-    } else {
-      j--;
+    while (xlim > xoff && ylim > yoff && a[xlim - 1] === b[ylim - 1]) {
+      xlim--;
+      ylim--;
     }
-  }
+    if (xoff === xlim || yoff === ylim) {
+      markAll(xoff, xlim, yoff, ylim);
+      continue;
+    }
 
-  return lcs;
+    const split = middleSnake(a, b, xoff, xlim, yoff, ylim, fd, bd, offset, costLimit);
+    const [xmid, ymid] = split;
+    const atStart = xmid === xoff && ymid === yoff;
+    const atEnd = xmid === xlim && ymid === ylim;
+    if (atStart || atEnd) {
+      // Defensive: a split must shrink the region. Never loop forever.
+      markAll(xoff, xlim, yoff, ylim);
+      continue;
+    }
+    stack.push(xoff, xmid, yoff, ymid, xmid, xlim, ymid, ylim);
+  }
 }
 
 /**
- * Simple line-by-line diff for large inputs where LCS would use too much memory.
- * Compares lines at matching indices rather than computing full LCS.
+ * Find a point on an optimal edit path through a[xoff..xlim) and
+ * b[yoff..ylim), or an approximate split once the cost limit is reached.
+ * Both ranges are non-empty and differ in their first and last lines.
  */
-function simpleDiff(lines1: string[], lines2: string[]): DiffResult[] {
-  const results: DiffResult[] = [];
-  const maxLen = Math.max(lines1.length, lines2.length);
+function middleSnake(
+  a: Int32Array,
+  b: Int32Array,
+  xoff: number,
+  xlim: number,
+  yoff: number,
+  ylim: number,
+  fd: Int32Array,
+  bd: Int32Array,
+  offset: number,
+  costLimit: number
+): [number, number] {
+  const dmin = xoff - ylim;
+  const dmax = xlim - yoff;
+  const fmid = xoff - yoff;
+  const bmid = xlim - ylim;
+  let fmin = fmid;
+  let fmax = fmid;
+  let bmin = bmid;
+  let bmax = bmid;
+  const odd = ((fmid - bmid) & 1) !== 0;
+  const NONE_F = -1;
+  const NONE_B = 0x7fffffff;
 
-  for (let i = 0; i < maxLen; i++) {
-    if (i < lines1.length && i < lines2.length) {
-      if (lines1[i] === lines2[i]) {
-        results.push({ type: 'equal', value: lines1[i] });
-      } else {
-        results.push({ type: 'remove', value: lines1[i] });
-        results.push({ type: 'add', value: lines2[i] });
+  fd[offset + fmid] = xoff;
+  bd[offset + bmid] = xlim;
+
+  for (let cost = 1; ; cost++) {
+    // Extend the forward search by one edit.
+    if (fmin > dmin) fd[offset + --fmin - 1] = NONE_F;
+    else fmin++;
+    if (fmax < dmax) fd[offset + ++fmax + 1] = NONE_F;
+    else fmax--;
+    for (let d = fmax; d >= fmin; d -= 2) {
+      const tlo = fd[offset + d - 1];
+      const thi = fd[offset + d + 1];
+      let x = tlo >= thi ? tlo + 1 : thi;
+      let y = x - d;
+      while (x < xlim && y < ylim && a[x] === b[y]) {
+        x++;
+        y++;
       }
-    } else if (i < lines1.length) {
-      results.push({ type: 'remove', value: lines1[i] });
-    } else {
-      results.push({ type: 'add', value: lines2[i] });
+      fd[offset + d] = x;
+      if (odd && bmin <= d && d <= bmax && bd[offset + d] <= x) return [x, y];
+    }
+
+    // Extend the backward search by one edit.
+    if (bmin > dmin) bd[offset + --bmin - 1] = NONE_B;
+    else bmin++;
+    if (bmax < dmax) bd[offset + ++bmax + 1] = NONE_B;
+    else bmax--;
+    for (let d = bmax; d >= bmin; d -= 2) {
+      const tlo = bd[offset + d - 1];
+      const thi = bd[offset + d + 1];
+      let x = tlo < thi ? tlo : thi - 1;
+      let y = x - d;
+      while (x > xoff && y > yoff && a[x - 1] === b[y - 1]) {
+        x--;
+        y--;
+      }
+      bd[offset + d] = x;
+      if (!odd && fmin <= d && d <= fmax && x <= fd[offset + d]) return [x, y];
+    }
+
+    if (cost >= costLimit) {
+      // Too expensive to finish exactly: split at whichever search reached
+      // further, so the matches found so far are kept.
+      let fxybest = -1;
+      let fxbest = xoff;
+      for (let d = fmax; d >= fmin; d -= 2) {
+        let x = Math.min(fd[offset + d], xlim);
+        let y = x - d;
+        if (ylim < y) {
+          x = ylim + d;
+          y = ylim;
+        }
+        if (fxybest < x + y) {
+          fxybest = x + y;
+          fxbest = x;
+        }
+      }
+      let bxybest = NONE_B;
+      let bxbest = xlim;
+      for (let d = bmax; d >= bmin; d -= 2) {
+        let x = Math.max(xoff, bd[offset + d]);
+        let y = x - d;
+        if (y < yoff) {
+          x = yoff + d;
+          y = yoff;
+        }
+        if (x + y < bxybest) {
+          bxybest = x + y;
+          bxbest = x;
+        }
+      }
+      return xlim + ylim - bxybest < fxybest - (xoff + yoff)
+        ? [fxbest, fxybest - fxbest]
+        : [bxbest, bxybest - bxbest];
     }
   }
-
-  return results;
 }
