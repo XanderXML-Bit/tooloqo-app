@@ -5,6 +5,7 @@ import { FileDropzone } from '@/components/common/FileDropzone';
 import { ProcessingIndicator } from '@/components/common/ProcessingIndicator';
 import { FilePreview } from '@/components/common/FilePreview';
 import { DownloadButton, DownloadAllButton } from '@/components/common/DownloadButton';
+import { ExportNotice } from '@/components/common/ExportNotice';
 import { ToolHeader } from '@/components/common/ToolHeader';
 import { SectionTitle } from '@/components/common/SectionTitle';
 import { ErrorCard } from '@/components/common/ErrorCard';
@@ -351,6 +352,7 @@ export function ImageResize() {
                     </div>
                   ))}
                 </div>
+                <ExportNotice className="mt-3" />
               </CardContent>
             </Card>
 
