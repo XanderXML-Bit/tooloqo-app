@@ -92,6 +92,32 @@ describe('TextCompare', () => {
     expect(Array.from(rows(), row => row.textContent)).toEqual([' keep']);
   });
 
+  it.each([
+    ['inserting a heading', true, { added: 1, removed: 0, unchanged: 1000 }],
+    ['removing the first line', false, { added: 0, removed: 1, unchanged: 999 }],
+  ])('shows aligned counts after %s in 1,000 distinct lines', (_, insert, expected) => {
+    renderTextCompare();
+    const lines = Array.from({ length: 1000 }, (_, i) => `Line ${i + 1}`);
+    const modifiedText = insert ? ['New heading', ...lines].join('\n') : lines.slice(1).join('\n');
+    fireEvent.input(screen.getByLabelText('Original text for comparison'), { target: { value: lines.join('\n') } });
+    fireEvent.input(screen.getByLabelText('Modified text for comparison'), { target: { value: modifiedText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Texts' }));
+    for (const [label, count] of [
+      ['Added', `+${expected.added}`],
+      ['Removed', `-${expected.removed}`],
+      ['Unchanged', `${expected.unchanged}`],
+    ]) {
+      expect(screen.getByText(label, { selector: 'p' }).previousElementSibling?.textContent).toBe(count);
+    }
+    const rows = Array.from(
+      screen.getByText('Differences', { selector: 'h3' }).nextElementSibling!.children,
+      row => row.textContent
+    );
+    expect(rows[0]).toBe(insert ? '+New heading' : '-Line 1');
+    expect(rows[1]).toBe(insert ? ' Line 1' : ' Line 2');
+    expect(rows).toHaveLength(insert ? 1001 : 1000);
+  });
+
   it('returns to input view on Compare Again', () => {
     renderTextCompare();
     const original = screen.getByLabelText('Original text for comparison');

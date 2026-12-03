@@ -101,61 +101,92 @@ export const textService = {
    * Compare two texts and return differences
    */
   compareTexts: (text1: string, text2: string): DiffResult[] => {
-    const MAX_LINES = 10000;
-    const MAX_LCS_CELLS = 1_000_000;
-
-    // Simple line-by-line diff
     const lines1 = text1.split('\n');
     const lines2 = text2.split('\n');
 
-    // Limit the alignment table, not the number of lines in the result.
-    if (
-      lines1.length > MAX_LINES ||
-      lines2.length > MAX_LINES ||
-      (lines1.length + 1) * (lines2.length + 1) > MAX_LCS_CELLS
+    // Match shared leading and trailing lines first. This is linear and keeps
+    // unchanged lines aligned when one edit sits inside a large document.
+    const shortest = Math.min(lines1.length, lines2.length);
+    let prefix = 0;
+    while (prefix < shortest && lines1[prefix] === lines2[prefix]) prefix++;
+    let suffix = 0;
+    while (
+      suffix < shortest - prefix &&
+      lines1[lines1.length - 1 - suffix] === lines2[lines2.length - 1 - suffix]
     ) {
-      return simpleDiff(lines1, lines2);
+      suffix++;
     }
 
     const results: DiffResult[] = [];
+    for (let i = 0; i < prefix; i++) results.push({ type: 'equal', value: lines1[i] });
+    // Append in a loop: spreading a large array into push() can overflow the stack.
+    const middle = diffMiddle(
+      lines1.slice(prefix, lines1.length - suffix),
+      lines2.slice(prefix, lines2.length - suffix)
+    );
+    for (const line of middle) results.push(line);
+    for (let i = lines1.length - suffix; i < lines1.length; i++) {
+      results.push({ type: 'equal', value: lines1[i] });
+    }
+    return results;
+  },
+};
 
-    // Use simple LCS-based diff for lines
-    const lcs = longestCommonSubsequence(lines1, lines2);
-    let i = 0;
-    let j = 0;
-    let lcsIndex = 0;
+const MAX_LINES = 10000;
+const MAX_LCS_CELLS = 1_000_000;
 
-    while (i < lines1.length || j < lines2.length) {
-      if (
-        lcsIndex < lcs.length &&
-        i < lines1.length &&
-        lines1[i] === lcs[lcsIndex]
-      ) {
-        if (j < lines2.length && lines2[j] === lcs[lcsIndex]) {
-          // Both match LCS - equal
-          results.push({ type: 'equal', value: lines1[i] });
-          i++;
-          j++;
-          lcsIndex++;
-        } else if (j < lines2.length) {
-          // Line added in text2
-          results.push({ type: 'add', value: lines2[j] });
-          j++;
-        }
-      } else if (i < lines1.length) {
-        // Line removed from text1
-        results.push({ type: 'remove', value: lines1[i] });
+/**
+ * Diff the lines left after trimming the common prefix and suffix. The memory
+ * budget applies here: only these lines can reach the LCS table.
+ */
+function diffMiddle(lines1: string[], lines2: string[]): DiffResult[] {
+  // Limit the alignment table, not the number of lines in the result.
+  if (
+    lines1.length > MAX_LINES ||
+    lines2.length > MAX_LINES ||
+    (lines1.length + 1) * (lines2.length + 1) > MAX_LCS_CELLS
+  ) {
+    return simpleDiff(lines1, lines2);
+  }
+
+  const results: DiffResult[] = [];
+
+  // Use simple LCS-based diff for lines
+  const lcs = longestCommonSubsequence(lines1, lines2);
+  let i = 0;
+  let j = 0;
+  let lcsIndex = 0;
+
+  while (i < lines1.length || j < lines2.length) {
+    if (
+      lcsIndex < lcs.length &&
+      i < lines1.length &&
+      lines1[i] === lcs[lcsIndex]
+    ) {
+      if (j < lines2.length && lines2[j] === lcs[lcsIndex]) {
+        // Both match LCS - equal
+        results.push({ type: 'equal', value: lines1[i] });
         i++;
+        j++;
+        lcsIndex++;
       } else if (j < lines2.length) {
         // Line added in text2
         results.push({ type: 'add', value: lines2[j] });
         j++;
       }
+    } else if (i < lines1.length) {
+      // Line removed from text1
+      results.push({ type: 'remove', value: lines1[i] });
+      i++;
+    } else if (j < lines2.length) {
+      // Line added in text2
+      results.push({ type: 'add', value: lines2[j] });
+      j++;
     }
+  }
 
-    return results;
-  },
-};
+  return results;
+}
 
 function longestCommonSubsequence(arr1: string[], arr2: string[]): string[] {
   const m = arr1.length;

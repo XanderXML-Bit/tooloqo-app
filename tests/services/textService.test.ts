@@ -257,10 +257,56 @@ describe('text utility boundaries', () => {
     const before = 'repeat\n'.repeat(count - 1) + 'end';
     const diff = textService.compareTexts(before, 'end');
     expectReconstruction(diff, before, 'end');
-    // Below and at the line limit, the exact diff matches the displaced final line.
-    expect(diff.filter(line => line.type === 'equal')).toEqual(
-      count <= 10000 ? [{ type: 'equal', value: 'end' }] : []
-    );
+    // The shared final line is matched before the line limit applies.
+    expect(diff.filter(line => line.type === 'equal')).toEqual([{ type: 'equal', value: 'end' }]);
+    expect(diff.filter(line => line.type === 'remove')).toHaveLength(count - 1);
+  });
+
+  describe('one-line edits in 1,000 distinct lines', () => {
+    const lines = Array.from({ length: 1000 }, (_, i) => `Line ${i + 1}`);
+    const original = lines.join('\n');
+    const counts = (diff: DiffResult[]) => ({
+      added: diff.filter(line => line.type === 'add').length,
+      removed: diff.filter(line => line.type === 'remove').length,
+      unchanged: diff.filter(line => line.type === 'equal').length,
+    });
+    const withLine = (at: number) => [...lines.slice(0, at), 'New heading', ...lines.slice(at)].join('\n');
+    const withoutLine = (at: number) => [...lines.slice(0, at), ...lines.slice(at + 1)].join('\n');
+
+    it.each([0, 500, 1000])('inserting one line at index %i adds exactly one line', at => {
+      const modified = withLine(at);
+      const diff = textService.compareTexts(original, modified);
+      expect(counts(diff)).toEqual({ added: 1, removed: 0, unchanged: 1000 });
+      expect(diff[at]).toEqual({ type: 'add', value: 'New heading' });
+      expectReconstruction(diff, original, modified);
+    });
+
+    it.each([0, 500, 999])('removing the line at index %i removes exactly one line', at => {
+      const modified = withoutLine(at);
+      const diff = textService.compareTexts(original, modified);
+      expect(counts(diff)).toEqual({ added: 0, removed: 1, unchanged: 999 });
+      expect(diff[at]).toEqual({ type: 'remove', value: lines[at] });
+      expectReconstruction(diff, original, modified);
+    });
+  });
+
+  it('keeps the shared prefix and suffix when the changed middle exceeds the cell budget', () => {
+    const middle1 = Array.from({ length: 1000 }, (_, i) => `a${i}`);
+    const middle2 = Array.from({ length: 1000 }, (_, i) => `b${i}`);
+    const head = Array.from({ length: 3000 }, (_, i) => `head ${i}`);
+    const tail = Array.from({ length: 3000 }, (_, i) => `tail ${i}`);
+    const before = [...head, ...middle1, ...tail].join('\n');
+    const after = [...head, ...middle2, ...tail].join('\n');
+    const diff = textService.compareTexts(before, after);
+    // The middle is 1,001 x 1,001 cells, so it is compared by position.
+    expect(diff.slice(0, 3000).every(line => line.type === 'equal')).toBe(true);
+    expect(diff.slice(-3000).every(line => line.type === 'equal')).toBe(true);
+    expect(diff.slice(3000, 3002)).toEqual([
+      { type: 'remove', value: 'a0' },
+      { type: 'add', value: 'b0' },
+    ]);
+    expect(diff).toHaveLength(8000);
+    expectReconstruction(diff, before, after);
   });
 
   it('compares by position when the alignment table exceeds the cell budget', () => {
