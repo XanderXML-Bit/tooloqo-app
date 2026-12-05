@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
+import ReactCrop, { type PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { Crop as CropIcon, Check, RotateCcw } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
@@ -34,8 +34,7 @@ export function ImageCrop() {
   const [error, setError] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
 
-  const [crop, setCrop] = useState<Crop>();
-  const [completedCrop, setCompletedCrop] = useState<PixelCrop>();
+  const [crop, setCrop] = useState<PixelCrop>();
   const [selectedAspect, setSelectedAspect] = useState('free');
   const [resultPreviewUrl, setResultPreviewUrl] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -73,7 +72,6 @@ export function ImageCrop() {
       setProcessedFile(null);
       setError(null);
       setCrop(undefined);
-      setCompletedCrop(undefined);
     }
   }, []);
 
@@ -95,7 +93,7 @@ export function ImageCrop() {
   };
 
   const handleProcess = async () => {
-    if (!file || !completedCrop || !imgRef.current) return;
+    if (!file || !crop?.width || !crop.height || !imgRef.current) return;
 
     feedback.tap();
     setIsProcessing(true);
@@ -112,10 +110,10 @@ export function ImageCrop() {
       const scaleY = naturalHeight / displayedHeight;
 
       const actualCrop = {
-        x: Math.round(completedCrop.x * scaleX),
-        y: Math.round(completedCrop.y * scaleY),
-        width: Math.round(completedCrop.width * scaleX),
-        height: Math.round(completedCrop.height * scaleY),
+        x: Math.round(crop.x * scaleX),
+        y: Math.round(crop.y * scaleY),
+        width: Math.round(crop.width * scaleX),
+        height: Math.round(crop.height * scaleY),
       };
 
       const croppedBlob = await imageService.crop(file.blob, actualCrop);
@@ -148,7 +146,6 @@ export function ImageCrop() {
     setProcessedFile(null);
     setError(null);
     setCrop(undefined);
-    setCompletedCrop(undefined);
   };
 
   const aspect = ASPECT_RATIOS.find((a) => a.id === selectedAspect)?.value;
@@ -212,8 +209,7 @@ export function ImageCrop() {
                 <div className="bg-black/50 rounded-xl overflow-hidden border border-border/30">
                   <ReactCrop
                     crop={crop}
-                    onChange={(c) => setCrop(c)}
-                    onComplete={(c) => setCompletedCrop(c)}
+                    onChange={(pixelCrop) => setCrop(pixelCrop)}
                     aspect={aspect}
                     className="max-h-[400px]"
                   >
@@ -236,7 +232,7 @@ export function ImageCrop() {
               className="w-full animate-fade-in"
               style={{ animationDelay: '200ms' }}
               onClick={handleProcess}
-              disabled={!completedCrop || completedCrop.width === 0}
+              disabled={!crop?.width || !crop.height}
             >
               <CropIcon className="h-4 w-4 mr-2" />
               Crop Image
