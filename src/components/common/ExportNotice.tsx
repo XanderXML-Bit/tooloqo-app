@@ -10,7 +10,8 @@ interface ExportNoticeProps {
 /**
  * Says what an image download made from a canvas does not carry over.
  * Shown only on tools whose downloads were checked byte by byte (Resize, Crop,
- * Convert, Rotate). Compress keeps EXIF, so it must not use this notice.
+ * Convert, Rotate, Compress). A tool that copies any source metadata into its
+ * output must not use this notice.
  */
 export function ExportNotice({ sameFormatJpeg = false, className }: ExportNoticeProps) {
   return (

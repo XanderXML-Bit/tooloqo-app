@@ -1,7 +1,7 @@
 /**
  * The download notice appears where image downloads were measured to drop
- * camera metadata and apply rotation (Resize, Crop, Convert, Rotate). Compress
- * keeps EXIF, so it must not show the notice.
+ * camera metadata and apply rotation (Resize, Crop, Convert, Rotate, and Compress
+ * since agents:t_2fc3ef44 turned off its EXIF copy).
  * Fixtures are the synthetic files from agents:t_817d8e17: tagged.jpg carries
  * EXIF orientation 6 and planted EXIF, XMP and comment markers; untagged.jpg
  * carries none; turned.png is the PNG download made from tagged.jpg.
@@ -185,12 +185,16 @@ describe('image download notice', () => {
     expect(screen.getByTestId(NOTICE)).not.toHaveTextContent(SAME_FORMAT);
   });
 
-  it('Compress has no notice, because its downloads keep EXIF', async () => {
+  it('Compress shows the notice with the download, not before', async () => {
     renderTool(ImageCompress);
     await upload(taggedJpeg());
+    await screen.findByRole('button', { name: 'Compress Image' });
+    expect(screen.queryByTestId(NOTICE)).toBeNull();
     await clickWhenReady('Compress Image');
     await download();
-    expect(screen.queryByTestId(NOTICE)).toBeNull();
+    expect(screen.getAllByTestId(NOTICE)).toHaveLength(1);
+    expect(screen.getByTestId(NOTICE)).toHaveTextContent(/location, camera or date/);
+    expect(screen.getByTestId(NOTICE)).not.toHaveTextContent(SAME_FORMAT);
   });
 
   it('Rotate shows the notice with the download, not before', async () => {
