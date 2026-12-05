@@ -11,6 +11,7 @@ import { OfflineWarningBanner } from '@/components/common/OfflineWarningBanner';
 import { ProcessingIndicator } from '@/components/common/ProcessingIndicator';
 import { CanonicalSync } from '@/components/common/CanonicalSync';
 import { useAdStore } from '@/stores/adStore';
+import { listenForSystemTheme } from '@/stores/settingsStore';
 import { initializeAds, showBannerAd } from '@/services/adService';
 
 // Tool screens are lazy loaded so the home route ships only what it renders.
@@ -71,6 +72,7 @@ function PdfLoadingFallback() {
 
 function App() {
   const isAdFree = useAdStore((state) => state.isAdFree);
+  useEffect(listenForSystemTheme, []);
 
   // Initialize ads on app startup
   useEffect(() => {
