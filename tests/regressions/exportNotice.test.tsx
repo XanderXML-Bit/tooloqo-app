@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import type { PercentCrop, PixelCrop } from 'react-image-crop';
 import { ImageCompress } from '@/components/tools/image/ImageCompress';
 import { ImageConvert } from '@/components/tools/image/ImageConvert';
 import { ImageCrop } from '@/components/tools/image/ImageCrop';
@@ -47,21 +48,25 @@ vi.mock('@/services/imageService', () => {
   };
 });
 
-// Report a finished 160 x 160 selection as soon as the crop area mounts.
-vi.mock('react-image-crop', () => ({
-  default: function MockReactCrop({
-    children,
-    onComplete,
-  }: {
-    children: ReactNode;
-    onComplete: (crop: object) => void;
-  }) {
-    useEffect(() => {
-      onComplete({ unit: 'px', x: 24, y: 24, width: 160, height: 160 });
-    }, [onComplete]);
-    return <div>{children}</div>;
-  },
-}));
+// Report a 160 x 160 selection when the crop area mounts.
+vi.mock('react-image-crop', () => {
+  const pixelCrop: PixelCrop = { unit: 'px', x: 24, y: 24, width: 160, height: 160 };
+  const percentCrop: PercentCrop = { unit: '%', x: 7.5, y: 10, width: 50, height: (160 / 240) * 100 };
+  return {
+    default: function MockReactCrop({
+      children,
+      onChange,
+    }: {
+      children: ReactNode;
+      onChange: (pixelCrop: PixelCrop, percentCrop: PercentCrop) => void;
+    }) {
+      useEffect(() => {
+        onChange(pixelCrop, percentCrop);
+      }, [onChange]);
+      return <div>{children}</div>;
+    },
+  };
+});
 
 const FIXTURES = join(__dirname, '../fixtures/export-notice');
 const fixture = (name: string, type: string) =>

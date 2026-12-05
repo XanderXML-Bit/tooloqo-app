@@ -76,20 +76,25 @@ export function VideoToGif() {
       }
 
       // Create new video URL and get duration
-      videoUrl.current = URL.createObjectURL(selectedFile.blob);
+      const sourceUrl = URL.createObjectURL(selectedFile.blob);
+      videoUrl.current = sourceUrl;
+      setVideoDuration(0);
 
       try {
         const duration = await mediaService.getVideoDuration(selectedFile.blob);
-        if (!duration || duration <= 0 || !isFinite(duration)) {
-          setError('Unable to read video duration. The file may be corrupted or unsupported.');
-          setFile(null);
-          return;
+        if (videoUrl.current !== sourceUrl) return;
+        if (!Number.isFinite(duration) || duration <= 0) {
+          throw new Error('Video duration must be finite and positive');
         }
         setVideoDuration(duration);
         setStartTime(0);
         setEndTime(Math.min(5, duration));
       } catch {
-        setError('Failed to read video metadata');
+        if (videoUrl.current !== sourceUrl) return;
+        URL.revokeObjectURL(sourceUrl);
+        videoUrl.current = null;
+        setFile(null);
+        setError('Unable to read video duration. Try another MP4, WebM, or MOV file.');
       }
     }
   }, []);
@@ -239,8 +244,17 @@ export function VideoToGif() {
           />
         )}
 
+        {file && videoDuration === 0 && (
+          <Card>
+            <CardContent className="flex items-center justify-between p-4">
+              <p role="status" className="text-sm text-text-secondary">Reading video duration...</p>
+              <Button variant="ghost" size="sm" onClick={handleReset}>Change</Button>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Options */}
-        {file && !isProcessing && !processedFile && !isLoadingFFmpeg && !engineError && (
+        {file && videoDuration > 0 && !isProcessing && !processedFile && !isLoadingFFmpeg && !engineError && (
           <>
             {/* Video Preview */}
             <Card className="animate-card-reveal opacity-0" style={{ animationDelay: '50ms' }}>
