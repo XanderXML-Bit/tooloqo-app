@@ -6,6 +6,7 @@ import { Layout } from '@/components/layout/Layout';
 import { FileDropzone } from '@/components/common/FileDropzone';
 import { ProcessingIndicator } from '@/components/common/ProcessingIndicator';
 import { DownloadButton } from '@/components/common/DownloadButton';
+import { ExportNotice } from '@/components/common/ExportNotice';
 import { ToolHeader } from '@/components/common/ToolHeader';
 import { SectionTitle } from '@/components/common/SectionTitle';
 import { ErrorCard } from '@/components/common/ErrorCard';
@@ -272,6 +273,7 @@ export function ImageCrop() {
                   )}
                 </div>
                 <DownloadButton file={processedFile} category="image" />
+                <ExportNotice className="mt-3" />
               </CardContent>
             </Card>
 
