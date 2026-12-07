@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/**/*.mjs", "src/api/index.ts"],
+  "ignore": [
+    "src/components/tools/pdf/index.ts",
+    "src/components/ui/index.ts",
+    "src/config/index.ts",
+    "src/services/index.ts",
+    "src/utils/index.ts"
+  ],
+  "ignoreDependencies": [
+    "@capacitor/android",
+    "@capacitor/ios",
+    "@capacitor/filesystem",
+    "@capacitor/share"
+  ],
+  "ignoreExportsUsedInFile": true
+}
