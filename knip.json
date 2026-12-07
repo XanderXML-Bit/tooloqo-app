@@ -1,6 +1,9 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/**/*.mjs", "src/api/index.ts"],
+  "entry": [
+    "scripts/**/*.mjs",
+    "src/api/index.ts"
+  ],
   "ignore": [
     "src/components/tools/pdf/index.ts",
     "src/components/ui/index.ts",
@@ -14,5 +17,10 @@
     "@capacitor/filesystem",
     "@capacitor/share"
   ],
-  "ignoreExportsUsedInFile": true
+  "ignoreExportsUsedInFile": true,
+  "ignoreIssues": {
+    "src/hooks/index.ts": [
+      "exports"
+    ]
+  }
 }
