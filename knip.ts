@@ -1,26 +1,32 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { KnipConfig } from 'knip';
 
-// Native-only Capacitor plugins have no JavaScript import, so Knip cannot see
-// them. Capacitor reads each platform's includePlugins, and capacitor.config.ts
-// adds some plugins only when local ad settings exist. Count every installed
-// package that capacitor.config.ts names, in any branch, so lint gives the same
-// answer with or without those settings. Import lines are skipped.
+// Native plugins have no JavaScript import, so Knip cannot see them. Leave the
+// unused-dependency check to Capacitor for any installed package that Capacitor
+// itself would treat as a plugin: its package.json has a `capacitor` field, or
+// it ships a Cordova plugin.xml (see resolvePlugin in @capacitor/cli). This does
+// not depend on how capacitor.config.ts builds includePlugins, on local ad
+// settings, or on generated android/ and ios/ folders.
 const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const manifest = JSON.parse(read('./package.json')) as {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 };
-const installed = new Set(
-  Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }),
-);
-const capacitorSource = read('./capacitor.config.ts')
-  .split('\n')
-  .filter((line) => !/^\s*import\s/.test(line))
-  .join('\n');
-const nativePlugins = [...capacitorSource.matchAll(/['"`]([^'"`\s]+)['"`]/g)]
-  .map((match) => match[1])
-  .filter((name) => installed.has(name));
+const isNativePlugin = (name: string) => {
+  try {
+    const meta = JSON.parse(read(`./node_modules/${name}/package.json`)) as {
+      capacitor?: unknown;
+    };
+    return Boolean(meta.capacitor) ||
+      existsSync(new URL(`./node_modules/${name}/plugin.xml`, import.meta.url));
+  } catch {
+    return false;
+  }
+};
+const nativePlugins = Object.keys({
+  ...manifest.dependencies,
+  ...manifest.devDependencies,
+}).filter(isNativePlugin);
 
 const config: KnipConfig = {
   entry: [
@@ -41,7 +47,7 @@ const config: KnipConfig = {
     // Platform runtimes, used by `cap add` and native builds.
     '@capacitor/android',
     '@capacitor/ios',
-    ...new Set(nativePlugins),
+    ...nativePlugins,
   ],
   ignoreExportsUsedInFile: true,
   ignoreIssues: {
