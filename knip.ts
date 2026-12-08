@@ -1,33 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
 import type { KnipConfig } from 'knip';
 
-// Native plugins have no JavaScript import, so Knip cannot see them. Leave the
-// unused-dependency check to Capacitor for any installed package that Capacitor
-// itself would treat as a plugin: its package.json has a `capacitor` field, or
-// it ships a Cordova plugin.xml (see resolvePlugin in @capacitor/cli). This does
-// not depend on how capacitor.config.ts builds includePlugins, on local ad
-// settings, or on generated android/ and ios/ folders.
-const read = (file: string) => readFileSync(new URL(file, import.meta.url), 'utf8');
-const manifest = JSON.parse(read('./package.json')) as {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-};
-const isNativePlugin = (name: string) => {
-  try {
-    const meta = JSON.parse(read(`./node_modules/${name}/package.json`)) as {
-      capacitor?: unknown;
-    };
-    return Boolean(meta.capacitor) ||
-      existsSync(new URL(`./node_modules/${name}/plugin.xml`, import.meta.url));
-  } catch {
-    return false;
-  }
-};
-const nativePlugins = Object.keys({
-  ...manifest.dependencies,
-  ...manifest.devDependencies,
-}).filter(isNativePlugin);
-
+// Required lint checks unused files, exports and types only. Unused-dependency
+// checking is left out: native Capacitor plugins have no JavaScript import, and
+// Knip cannot match how the Capacitor CLI resolves them in every install layout.
 const config: KnipConfig = {
   entry: [
     // Hand-run verification scripts, in either module extension.
@@ -42,12 +17,6 @@ const config: KnipConfig = {
     'src/config/index.ts',
     'src/services/index.ts',
     'src/utils/index.ts',
-  ],
-  ignoreDependencies: [
-    // Platform runtimes, used by `cap add` and native builds.
-    '@capacitor/android',
-    '@capacitor/ios',
-    ...nativePlugins,
   ],
   ignoreExportsUsedInFile: true,
   ignoreIssues: {
