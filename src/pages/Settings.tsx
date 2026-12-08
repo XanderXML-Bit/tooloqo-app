@@ -1,4 +1,5 @@
 import {
+  Check,
   Moon,
   Sun,
   Monitor,
@@ -58,16 +59,17 @@ export function Settings() {
           style={{ animationDelay: '100ms' }}
         >
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm flex items-center gap-2 font-semibold tracking-tight">
+            <CardTitle id="appearance-heading" className="text-sm flex items-center gap-2 font-semibold tracking-tight">
               <Palette className="h-4 w-4 text-primary-500" />
               Appearance
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex gap-2">
+            <div className="flex gap-2" role="group" aria-labelledby="appearance-heading">
               {themeOptions.map(({ value, label, icon: Icon }) => (
                 <Button
                   key={value}
+                  aria-pressed={theme === value}
                   variant={theme === value ? 'default' : 'secondary'}
                   size="sm"
                   className={cn(
@@ -76,7 +78,11 @@ export function Settings() {
                   )}
                   onClick={() => setTheme(value)}
                 >
-                  <Icon className="h-4 w-4" />
+                  {theme === value ? (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  )}
                   {label}
                 </Button>
               ))}

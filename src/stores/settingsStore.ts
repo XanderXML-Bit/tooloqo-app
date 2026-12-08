@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { AppSettings, Theme } from '@/types';
 import { DEFAULT_SETTINGS } from '@/lib/constants';
 
@@ -28,6 +28,22 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'tooloqo-settings',
+      storage: createJSONStorage(() => {
+        const storage = window.localStorage;
+        return {
+          getItem: (key) => storage.getItem(key),
+          setItem: (key, value) => {
+            try {
+              storage.setItem(key, value);
+            } catch (error) {
+              if (!(error instanceof DOMException) ||
+                (error.name !== 'QuotaExceededError' && error.name !== 'SecurityError')) throw error;
+              // Keep the choice in memory when the browser refuses to save it.
+            }
+          },
+          removeItem: (key) => storage.removeItem(key),
+        };
+      }),
       // Only the theme is a setting the user can change, so it is the only value saved.
       // Version 1 drops the fields older builds saved (autoCleanup, maxRecentFiles and others).
       version: 1,
@@ -41,6 +57,16 @@ export const useSettingsStore = create<SettingsState>()(
     }
   )
 );
+
+export function listenForSystemTheme() {
+  const query = window.matchMedia('(prefers-color-scheme: dark)');
+  const syncSystemTheme = () => {
+    if (useSettingsStore.getState().theme === 'system') applyTheme('system');
+  };
+  query.addEventListener('change', syncSystemTheme);
+  syncSystemTheme();
+  return () => query.removeEventListener('change', syncSystemTheme);
+}
 
 function applyTheme(theme: Theme) {
   const root = document.documentElement;
