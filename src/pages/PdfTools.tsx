@@ -29,7 +29,7 @@ const tools = [
   {
     id: 'compress',
     name: 'Compress',
-    description: 'Reduce PDF file size',
+    description: 'Repack PDFs. Size can increase.',
     icon: Minimize2,
   },
   {

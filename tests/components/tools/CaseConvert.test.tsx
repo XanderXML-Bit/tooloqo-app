@@ -57,6 +57,30 @@ describe('CaseConvert', () => {
     expect(screen.getByText('hello test')).toBeInTheDocument();
   });
 
+  it('copies the displayed conversion after typing and switching modes', async () => {
+    renderCaseConvert();
+    const input = screen.getByRole('textbox', { name: 'Input text for case conversion' });
+    fireEvent.input(input, { target: { value: 'é' } });
+    expect(screen.getByText('É', { selector: 'p' })).toBeVisible();
+    fireEvent.input(input, { target: { value: 'éCOLE.  ёЖ 𐐨𐐀' } });
+
+    const result = screen.getByText('ÉCOLE. ЁЖ 𐐀𐐀', { selector: 'p' });
+    fireEvent.click(screen.getByRole('button', { name: /^Sentence case/ }));
+    expect(result.textContent).toBe('École.  Ёж 𐐨𐐨');
+    fireEvent.click(screen.getByRole('button', { name: /^tOGGLE cASE/ }));
+    expect(result.textContent).toBe('École.  Ёж 𐐀𐐨');
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(await screen.findByRole('button', { name: 'Copied' })).toBeVisible();
+      expect(writeText.mock.calls).toEqual([[result.textContent]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('shows copy button when result is present', () => {
     renderCaseConvert();
     const textarea = screen.getByLabelText('Input text for case conversion');

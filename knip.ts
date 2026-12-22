@@ -8,6 +8,9 @@ const config: KnipConfig = {
     // Hand-run verification scripts, in either module extension.
     'scripts/**/*.mjs',
     'scripts/verify-*.{js,mjs}',
+    // Run by its own Vitest config, and a helper a test starts as a child process.
+    'scripts/pdf-raster/downloads.test.jsx',
+    'tests/fixtures/pdf-merge/read-pages.mjs',
     // Dev-only bridge, documented in README.md.
     'src/api/index.ts',
   ],

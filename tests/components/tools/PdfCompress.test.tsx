@@ -17,7 +17,7 @@ describe('PdfCompress', () => {
 
   it('renders description', () => {
     render(<MemoryRouter><PdfCompress /></MemoryRouter>);
-    expect(screen.getByText('Reduce file size by optimizing')).toBeInTheDocument();
+    expect(screen.getByText('Repack PDFs and compare file sizes')).toBeInTheDocument();
   });
 
   it('renders file dropzone', () => {

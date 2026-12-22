@@ -1,4 +1,4 @@
-import { useCallback, useState, type DragEvent, type ChangeEvent } from 'react';
+import { useCallback, useState, type DragEvent, type ChangeEvent, type Ref } from 'react';
 import { File, X, AlertCircle, CloudUpload } from 'lucide-react';
 import { cn, formatFileSize, generateId } from '@/lib/utils';
 import { MAX_FILE_SIZE } from '@/lib/constants';
@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button';
 
 interface FileDropzoneProps {
   onFilesSelected: (files: TooloqoFile[]) => void;
+  /** When supplied, the caller owns and displays the ordered list. */
+  listedFiles?: TooloqoFile[];
+  pickerRef?: Ref<HTMLInputElement>;
   acceptedMimeTypes?: string[];
   maxFiles?: number;
   maxFileSize?: number;
@@ -99,6 +102,8 @@ function CornerAccent({
 
 export function FileDropzone({
   onFilesSelected,
+  listedFiles,
+  pickerRef,
   acceptedMimeTypes = ['*/*'],
   maxFiles = 20,
   maxFileSize = MAX_FILE_SIZE,
@@ -106,7 +111,8 @@ export function FileDropzone({
   category,
 }: FileDropzoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState<TooloqoFile[]>([]);
+  const [localFiles, setLocalFiles] = useState<TooloqoFile[]>([]);
+  const selectedFiles = listedFiles ?? localFiles;
   const [errors, setErrors] = useState<string[]>([]);
 
   // Get category-specific or default config
@@ -120,7 +126,11 @@ export function FileDropzone({
       const filesToProcess = Array.from(fileList).slice(0, maxFiles - selectedFiles.length);
 
       if (fileList.length > maxFiles - selectedFiles.length) {
-        newErrors.push(`Maximum ${maxFiles} ${maxFiles === 1 ? 'file' : 'files'} allowed`);
+        newErrors.push(
+          listedFiles
+            ? `Skipped files beyond the ${maxFiles}-file limit. Select fewer files or remove a file.`
+            : `Maximum ${maxFiles} ${maxFiles === 1 ? 'file' : 'files'} allowed`
+        );
       }
 
       for (const file of filesToProcess) {
@@ -170,11 +180,11 @@ export function FileDropzone({
 
       if (validFiles.length > 0) {
         const newSelectedFiles = [...selectedFiles, ...validFiles];
-        setSelectedFiles(newSelectedFiles);
+        if (!listedFiles) setLocalFiles(newSelectedFiles);
         onFilesSelected(newSelectedFiles);
       }
     },
-    [selectedFiles, maxFiles, maxFileSize, acceptedMimeTypes, onFilesSelected]
+    [listedFiles, selectedFiles, maxFiles, maxFileSize, acceptedMimeTypes, onFilesSelected]
   );
 
   const handleDragOver = useCallback((e: DragEvent) => {
@@ -216,14 +226,14 @@ export function FileDropzone({
   const removeFile = useCallback(
     (id: string) => {
       const newFiles = selectedFiles.filter((f) => f.id !== id);
-      setSelectedFiles(newFiles);
+      setLocalFiles(newFiles);
       onFilesSelected(newFiles);
     },
     [selectedFiles, onFilesSelected]
   );
 
   const clearAll = useCallback(() => {
-    setSelectedFiles([]);
+    setLocalFiles([]);
     setErrors([]);
     onFilesSelected([]);
   }, [onFilesSelected]);
@@ -240,6 +250,7 @@ export function FileDropzone({
         className={cn(
           'relative rounded-2xl p-8 text-center cursor-pointer',
           'border-2 border-dashed',
+          listedFiles && 'focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 focus-within:ring-offset-background',
           'bg-surface-elevated/50',
           'transition-all duration-300',
           '[transition-timing-function:cubic-bezier(0.16,1,0.3,1)]',
@@ -263,6 +274,7 @@ export function FileDropzone({
         )}
 
         <input
+          ref={pickerRef}
           type="file"
           accept={acceptString}
           multiple={maxFiles > 1}
@@ -335,7 +347,7 @@ export function FileDropzone({
       )}
 
       {/* Selected files list */}
-      {selectedFiles.length > 0 && (
+      {!listedFiles && selectedFiles.length > 0 && (
         <div className="space-y-3 animate-fade-in">
           {/* Header */}
           <div className="flex items-center justify-between">

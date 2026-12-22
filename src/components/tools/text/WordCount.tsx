@@ -1,28 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Hash, Clock, FileText, Type, AlignLeft } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { ToolHeader } from '@/components/common/ToolHeader';
 import { SectionTitle } from '@/components/common/SectionTitle';
 import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/input';
-import { textService, type WordCountResult } from '@/services/textService';
+import { textService, READING_WORDS_PER_MINUTE, SPEAKING_WORDS_PER_MINUTE } from '@/services/textService';
 import { getStaggerDelay } from '@/lib/animations';
+
+function formatEstimate(words: number, rate: number, roundedMinutes: number) {
+  return words > 0 && words < rate ? '< 1 min' : `${roundedMinutes} min`;
+}
 
 export function WordCount() {
   const [text, setText] = useState('');
-  const [result, setResult] = useState<WordCountResult>({
-    characters: 0,
-    charactersNoSpaces: 0,
-    words: 0,
-    sentences: 0,
-    paragraphs: 0,
-    readingTimeMinutes: 0,
-    speakingTimeMinutes: 0,
-  });
-
-  useEffect(() => {
-    setResult(textService.wordCount(text));
-  }, [text]);
+  const result = useMemo(() => textService.wordCount(text), [text]);
 
   const stats = [
     { label: 'Characters', value: result.characters, icon: Hash },
@@ -32,18 +24,12 @@ export function WordCount() {
     { label: 'Paragraphs', value: result.paragraphs, icon: AlignLeft },
     {
       label: 'Reading',
-      value:
-        result.readingTimeMinutes > 0
-          ? `${result.readingTimeMinutes} min`
-          : '< 1 min',
+      value: formatEstimate(result.words, READING_WORDS_PER_MINUTE, result.readingTimeMinutes),
       icon: Clock,
     },
     {
       label: 'Speaking',
-      value:
-        result.speakingTimeMinutes > 0
-          ? `${result.speakingTimeMinutes} min`
-          : '< 1 min',
+      value: formatEstimate(result.words, SPEAKING_WORDS_PER_MINUTE, result.speakingTimeMinutes),
       icon: Clock,
     },
   ];

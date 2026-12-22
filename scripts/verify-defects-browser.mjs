@@ -253,3 +253,4 @@ try {
   await browser.close();
 }
 console.log(JSON.stringify(record, null, 2));
+await import('./verify-privacy-contact.mjs');

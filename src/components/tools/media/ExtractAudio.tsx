@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { Music, Video, Check, RotateCcw, ArrowRight, Download } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { FileDropzone } from '@/components/common/FileDropzone';
@@ -42,12 +42,15 @@ export function ExtractAudio() {
 
   const videoUrl = useRef<string | null>(null);
   const audioPreviewUrl = useRef<string | null>(null);
+  const panelActive = useRef(false);
 
   const { isLoadingFFmpeg, engineError, retryEngine } = useMediaEngine(file);
 
-  // Cleanup URLs on unmount
-  useEffect(() => {
+  // A worker can finish after this panel has released its URLs.
+  useLayoutEffect(() => {
+    panelActive.current = true;
     return () => {
+      panelActive.current = false;
       if (videoUrl.current) {
         URL.revokeObjectURL(videoUrl.current);
       }
@@ -95,10 +98,12 @@ export function ExtractAudio() {
       const result = await mediaService.extractAudio(
         file.blob,
         { format: selectedFormat, bitrate: selectedBitrate },
-        (p) => setProgress(p)
+        (p) => { if (panelActive.current) setProgress(p); }
       );
 
-      const newName = file.originalName.replace(/\.[^.]+$/, `.${selectedFormat}`);
+      if (!panelActive.current) return;
+
+      const newName = `${file.originalName.replace(/\.[^.]+$/, '')}.${selectedFormat}`;
 
       // Clean up previous audio preview URL
       if (audioPreviewUrl.current) {
@@ -119,12 +124,13 @@ export function ExtractAudio() {
     feedback.success();
 
     } catch (err) {
+      if (!panelActive.current) return;
       feedback.error();
       const message = err instanceof Error ? err.message : 'Extraction failed';
       setError(message);
       showToast(message, 'error');
     } finally {
-      setIsProcessing(false);
+      if (panelActive.current) setIsProcessing(false);
     }
   };
 
@@ -145,6 +151,10 @@ export function ExtractAudio() {
     if (videoUrl.current) {
       URL.revokeObjectURL(videoUrl.current);
       videoUrl.current = null;
+    }
+    if (audioPreviewUrl.current) {
+      URL.revokeObjectURL(audioPreviewUrl.current);
+      audioPreviewUrl.current = null;
     }
     setFile(null);
     setProcessedFile(null);
@@ -296,7 +306,7 @@ export function ExtractAudio() {
         )}
 
         {/* Error */}
-        {error && <ErrorCard error={error} onRetry={handleReset} />}
+        {error && <ErrorCard error={error} onRetry={handleProcess} />}
 
         {/* Results */}
         {processedFile && (

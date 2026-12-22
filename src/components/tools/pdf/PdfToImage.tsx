@@ -62,7 +62,7 @@ export function PdfToImage() {
         format: outputFormat,
       });
 
-      const baseName = file.originalName.replace('.pdf', '');
+      const baseName = file.originalName.replace(/\.pdf$/i, '');
       const extension = outputFormat === 'png' ? '.png' : '.jpg';
 
       const results: TooloqoFile[] = await Promise.all(
