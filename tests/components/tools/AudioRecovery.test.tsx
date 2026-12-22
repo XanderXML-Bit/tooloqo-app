@@ -90,6 +90,8 @@ vi.mock('@ffmpeg/ffmpeg', () => ({
 
 beforeEach(() => {
   vi.resetModules();
+  // App follows the system theme, and restoreAllMocks clears the shared matchMedia mock.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   loads.length = conversions.length = requests.length = offers.length = 0;
   finished.clear();
   objectURLs.clear();
