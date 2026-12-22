@@ -74,48 +74,6 @@ export function validateText(
 }
 
 /**
- * Validate an image file
- */
-export function validateImageFile(
-  file: File,
-  options: { maxSizeMB?: number; allowedTypes?: string[] } = {}
-): ValidationResult {
-  const { maxSizeMB = 10, allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] } = options;
-
-  if (!allowedTypes.includes(file.type)) {
-    return { valid: false, error: `File type ${file.type} is not supported` };
-  }
-
-  const sizeMB = file.size / (1024 * 1024);
-  if (sizeMB > maxSizeMB) {
-    return { valid: false, error: `File size must be less than ${maxSizeMB}MB` };
-  }
-
-  return { valid: true };
-}
-
-/**
- * Validate a PDF file
- */
-export function validatePdfFile(
-  file: File,
-  options: { maxSizeMB?: number } = {}
-): ValidationResult {
-  const { maxSizeMB = 50 } = options;
-
-  if (file.type !== 'application/pdf') {
-    return { valid: false, error: 'File must be a PDF' };
-  }
-
-  const sizeMB = file.size / (1024 * 1024);
-  if (sizeMB > maxSizeMB) {
-    return { valid: false, error: `File size must be less than ${maxSizeMB}MB` };
-  }
-
-  return { valid: true };
-}
-
-/**
  * Validate a URL
  */
 export function isValidUrl(url: string): boolean {
@@ -133,33 +91,6 @@ export function isValidUrl(url: string): boolean {
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
-
-// Platform detection utilities
-export function isMobile(): boolean {
-  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-}
-
-export function isIOS(): boolean {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent);
-}
-
-export function isAndroid(): boolean {
-  return /Android/i.test(navigator.userAgent);
-}
-
-export function isSafari(): boolean {
-  return /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-}
-
-export function isPWA(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-}
-
-// Preset validators
-export const IMAGE_SIZE_VALIDATION = { maxSizeMB: 10 };
-export const PDF_SIZE_VALIDATION = { maxSizeMB: 50 };
-export const TEXT_LENGTH_VALIDATION = { minLength: 1, maxLength: 10000 };
 
 /**
  * File size limits by category (in bytes)

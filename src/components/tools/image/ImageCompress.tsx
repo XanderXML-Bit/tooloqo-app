@@ -8,6 +8,7 @@ import { DownloadButton, DownloadAllButton } from '@/components/common/DownloadB
 import { ToolHeader } from '@/components/common/ToolHeader';
 import { SectionTitle } from '@/components/common/SectionTitle';
 import { ErrorCard } from '@/components/common/ErrorCard';
+import { ExportNotice } from '@/components/common/ExportNotice';
 import { SuccessCard, SuccessMetric } from '@/components/common/SuccessCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -269,6 +270,7 @@ export function ImageCompress() {
                     </div>
                   ))}
                 </div>
+                <ExportNotice className="mt-3" />
               </CardContent>
             </Card>
 

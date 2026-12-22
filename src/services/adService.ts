@@ -296,10 +296,6 @@ export function getBannerHeight(): number {
 // EXPORTS
 // ============================================================================
 
-export function isAdSupported(): boolean {
-  return adConfig !== null;
-}
-
 export function isUsingTestAds(): boolean {
   return adConfig?.testing ?? false;
 }

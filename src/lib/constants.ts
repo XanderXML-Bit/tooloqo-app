@@ -1,12 +1,3 @@
-import type { ToolCategory } from '@/types';
-
-export const TOOL_CATEGORIES: { id: ToolCategory; name: string; icon: string }[] = [
-  { id: 'image', name: 'Image Tools', icon: 'Image' },
-  { id: 'pdf', name: 'PDF Tools', icon: 'FileText' },
-  { id: 'media', name: 'Media Tools', icon: 'Film' },
-  { id: 'text', name: 'Text Tools', icon: 'Type' },
-];
-
 export const IMAGE_RESIZE_PRESETS = [
   { id: 'instagram-square', name: 'Instagram Square', width: 1080, height: 1080 },
   { id: 'instagram-portrait', name: 'Instagram Portrait', width: 1080, height: 1350 },

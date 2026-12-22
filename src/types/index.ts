@@ -57,27 +57,12 @@ export interface ProcessingJob {
   completedAt?: Date;
 }
 
-export interface ToolConfig {
-  id: ToolType;
-  name: string;
-  description: string;
-  category: ToolCategory;
-  icon: string;
-  acceptedMimeTypes: string[];
-  maxFiles?: number;
-  requiresNetwork?: boolean;
-}
-
 export type Theme = 'light' | 'dark' | 'system';
 
 export interface AppSettings {
   theme: Theme;
   showThumbnails: boolean;
   analyticsEnabled: boolean;
-}
-
-export interface AdState {
-  adFree: boolean;
 }
 
 export interface ImageResizeOptions {
@@ -101,19 +86,6 @@ export interface ImageRotateOptions {
   degrees: 0 | 90 | 180 | 270;
   flipHorizontal?: boolean;
   flipVertical?: boolean;
-}
-
-export interface PdfMergeOptions {
-  order?: number[];
-}
-
-export interface PdfSplitOptions {
-  pages: number[];
-  mode: 'extract' | 'split-all';
-}
-
-export interface PdfCompressOptions {
-  quality: 'screen' | 'ebook' | 'printer' | 'prepress';
 }
 
 // ===== Media Tool Types =====
@@ -169,16 +141,6 @@ export interface VideoToGifOptions {
 export interface ExtractAudioOptions {
   format: 'mp3' | 'wav' | 'aac';
   bitrate?: number;
-}
-
-/**
- * FFmpeg loading state
- */
-export interface FFmpegState {
-  loaded: boolean;
-  loading: boolean;
-  progress: number; // 0-100 during load
-  error: string | null;
 }
 
 /**

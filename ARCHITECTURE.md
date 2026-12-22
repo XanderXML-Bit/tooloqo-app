@@ -56,7 +56,7 @@ tooloqo/
 ├── package.json                # Dependencies & scripts
 │
 ├── public/
-│   └── sw.js                   # Service worker for offline support
+│   └── ...                     # Icons and static files. vite-plugin-pwa generates sw.js at build
 │
 ├── src/
 │   ├── main.tsx                # React DOM mounting point
@@ -172,7 +172,7 @@ tooloqo/
 | `services/*.ts` | Business logic for each tool category |
 | `stores/*.ts` | Zustand stores with persist middleware |
 | `hooks/*.ts` | Reusable React hooks |
-| `config/constants.ts` | App name, version, storage keys, file limits |
+| `config/constants.ts` | App version shown in Settings |
 
 ---
 
@@ -264,19 +264,7 @@ export const useSettingsStore = create<SettingsState>()(
 
 ### Storage Keys
 
-All persistent data uses keys defined in `config/constants.ts`:
-
-```typescript
-export const STORAGE_KEYS = {
-  SETTINGS: 'tooloqo_settings',
-  THEME: 'tooloqo_theme',
-  RECENT_FILES: 'tooloqo_recent_files',
-  AD_FREE: 'tooloqo-ad-free',
-  ONBOARDING_COMPLETE: 'tooloqo_onboarding',
-  FILE_STORE: 'tooloqo-files',
-  SETTINGS_STORE: 'tooloqo-settings',
-} as const;
-```
+Each persisted Zustand store names its own key: `tooloqo-settings` in `stores/settingsStore.ts` and `tooloqo-ad-free` in `stores/adStore.ts`.
 
 ### Storage Caching Pattern
 
@@ -404,10 +392,10 @@ Consistent file input across all tools:
 
 ```tsx
 <FileDropzone
-  accept={SUPPORTED_TYPES.IMAGE}
-  maxSize={FILE_LIMITS.IMAGE_MAX_SIZE}
-  onFiles={handleFiles}
-  multiple={false}
+  onFilesSelected={handleFilesSelected}
+  acceptedMimeTypes={['image/jpeg', 'image/png', 'image/webp']}
+  maxFiles={20}
+  category="image"
 />
 ```
 
@@ -458,8 +446,6 @@ showToast('File processed', 'success');
 
 ```typescript
 // validation.ts
-export function validateImageFile(file: File, options?: ValidationOptions): ValidationResult;
-export function validatePdfFile(file: File, options?: ValidationOptions): ValidationResult;
 export function validateNumber(value: number, min: number, max: number, fieldName: string): ValidationResult;
 export function isValidUrl(url: string): boolean;
 export function isValidHexColor(color: string): boolean;
